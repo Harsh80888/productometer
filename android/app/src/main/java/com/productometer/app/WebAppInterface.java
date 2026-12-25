@@ -1579,4 +1579,40 @@ public class WebAppInterface {
             } catch (Exception ignored) {}
         });
     }
+
+    /**
+     * Updates the native Home Screen Widget text, health status badge, and tap defaults.
+     */
+    @JavascriptInterface
+    public void updateWidgetData(String nextTask, String meta, String healthStatus) {
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(ProductoWidgetProvider.PREFS_WIDGET, Context.MODE_PRIVATE);
+            prefs.edit()
+                    .putString(ProductoWidgetProvider.KEY_NEXT_TASK, nextTask != null && !nextTask.isEmpty() ? nextTask : "Plan your day with Producto AI")
+                    .putString(ProductoWidgetProvider.KEY_META, meta != null ? meta : "Sleep: --  ·  Tap below to begin")
+                    .putString(ProductoWidgetProvider.KEY_HEALTH_STATUS, healthStatus != null ? healthStatus : "PENDING")
+                    .apply();
+            ProductoWidgetProvider.updateAllWidgets(context);
+        } catch (Exception ignored) {}
+    }
+
+    @JavascriptInterface
+    public void setWidgetDefaultTarget(String target) {
+        try {
+            String clean = "tiles".equalsIgnoreCase(target) ? "tiles" : "ai";
+            SharedPreferences prefs = context.getSharedPreferences(ProductoWidgetProvider.PREFS_WIDGET, Context.MODE_PRIVATE);
+            prefs.edit().putString(ProductoWidgetProvider.KEY_DEFAULT_TARGET, clean).apply();
+            ProductoWidgetProvider.updateAllWidgets(context);
+        } catch (Exception ignored) {}
+    }
+
+    @JavascriptInterface
+    public String getWidgetDefaultTarget() {
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(ProductoWidgetProvider.PREFS_WIDGET, Context.MODE_PRIVATE);
+            return prefs.getString(ProductoWidgetProvider.KEY_DEFAULT_TARGET, "ai");
+        } catch (Exception e) {
+            return "ai";
+        }
+    }
 }

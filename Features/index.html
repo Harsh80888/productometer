@@ -4,138 +4,110 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Productometer Portal - Features</title>
-    <!-- Google Fonts Framework Links -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-    <!-- FontAwesome Icons Framework Asset -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <link rel="stylesheet" href="../style.css">  <!-- Pulls your global root body canvas styles -->
-    <link rel="stylesheet" href="./style.css">   <!-- Pulls your unique Features grid launcher cards -->
+
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="./style.css">
     <link rel="stylesheet" href="./AI_Coach/coach-style.css">
 </head>
 <body class="cyberpunk-portal-body">
 
-    <!-- Top Fixed Status Ribbon HUD Header Banner -->
     <header class="portal-top-hud">
         <div class="nav-branding-title">Productometer</div>
         <button id="themeToggleBtn" class="theme-toggle-btn" aria-label="Toggle Light/Dark Mode" title="Toggle Light/Dark Theme">
             <i class="fa-solid fa-sun" id="themeToggleIcon"></i>
             <span id="themeToggleLabel">Light</span>
         </button>
-        <div class="nav-diamond-hud" style="display: none !important;">💎 <span id="globalDiamondWallet">0</span></div>
     </header>
 
-    <!-- Main Content Workspace Grid Area -->
     <main class="portal-main-content">
         <div class="features-grid-container">
-            
-            <!-- Module Tile 1: Day Planner -->
+
+            <!-- Hero Tile: Producto AI -->
+            <div class="feature-launcher-card ai-coach-theme" onclick="window.location.href='../index.html?view=ai'" style="cursor: pointer; border-color: rgba(0, 242, 254, 0.5);">
+                <div class="card-status-header">
+                    <span class="tier-badge free" style="background: rgba(0, 229, 255, 0.15); border: 1px solid #00e5ff; color: #00e5ff;">CORE HUB</span>
+                    <span class="live-metric-indicator" style="color: #00f2fe; border: 1px solid rgba(0, 242, 254, 0.3);">Gemini AI</span>
+                </div>
+                <div class="card-heading-box">
+                    <h3 style="display: flex; align-items: center; justify-content: center; gap: 8px;"><i class="fa-solid fa-brain" style="color: #00e5ff;"></i> Producto AI</h3>
+                </div>
+                <p class="card-comment-desc">Talkable day planner, weekly goal sync check, mandatory health coaching &amp; two-way voice.</p>
+            </div>
+
+            <!-- Tile: Bento Tiles Menu -->
+            <div class="feature-launcher-card academics-theme" onclick="window.location.href='../index.html?view=tiles'" style="cursor: pointer;">
+                <div class="card-status-header">
+                    <span class="tier-badge free">DASHBOARD</span>
+                    <span class="live-metric-indicator">Quick Dialogs</span>
+                </div>
+                <div class="card-heading-box">
+                    <h3>Bento Tiles Menu</h3>
+                </div>
+                <p class="card-comment-desc">Glanceable view for To Do, Activity, Nutrition, Sleep &amp; Powernaps, Weekly Goals, Alarms &amp; Focus Sessions.</p>
+            </div>
+
+            <!-- Tile: Day Planner -->
             <div class="feature-launcher-card day-planner-theme" data-target="Day_Planner">
                 <img src="./assets/1.avif" class="tile-card-bg-layer" alt="">
-                
                 <div class="card-status-header">
-                    <span class="tier-badge free">FREE MODULE</span>
+                    <span class="tier-badge free">PLANNING</span>
                     <span class="live-metric-indicator" id="metric-planner">0/48 Slots</span>
                 </div>
-                
                 <div class="card-heading-box">
                     <h3>Day Planner</h3>
                 </div>
-                
-                <p class="card-comment-desc">Fill timeline matrix intervals using continuous swipe-paint touch blocks grid logs.</p>
+                <p class="card-comment-desc">Full chronological schedule synced with verified execution, weekly goals &amp; device alarms.</p>
             </div>
 
-            <!-- Module Tile 2: Academics Monitoring -->
-            <div class="feature-launcher-card academics-theme" data-target="Academics_Monitoring">
-                <img src="./assets/2.jpg" class="tile-card-bg-layer" alt="">
-                
-                <div class="card-status-header">
-                    <span class="tier-badge free">FREE MODULE</span>
-                    <span class="live-metric-indicator" id="metric-academics">Ready</span>
-                </div>
-                
-                <div class="card-heading-box">
-                    <h3>Academics Monitoring</h3>
-                </div>
-                
-                <p class="card-comment-desc">Real-time countdown timer tracking loops equipped with self-report distraction penalties.</p>
-            </div>
-
-            <!-- Module Tile 3: Screen Management -->
-            <div class="feature-launcher-card screen-theme" data-target="Screen_Management">
-                <img src="./assets/3.avif" class="tile-card-bg-layer" alt="">
-                
-                <div class="card-status-header">
-                    <span class="tier-badge free">FREE MODULE</span>
-                    <span class="live-metric-indicator text-warn" id="metric-screen">0.0h Screen</span>
-                </div>
-                
-                <div class="card-heading-box">
-                    <h3>Screen Management</h3>
-                </div>
-                
-                <p class="card-comment-desc">Monitor device entertainment consumption and safeguard performance caps boundaries.</p>
-            </div>
-
-            <!-- Module Tile 4: Health Tracker -->
+            <!-- Tile: Health Tracker -->
             <div class="feature-launcher-card health-theme" data-target="Health_Tracker">
                 <img src="./assets/4.avif" class="tile-card-bg-layer" alt="">
-                
                 <div class="card-status-header">
-                    <span class="tier-badge free">FREE MODULE</span>
+                    <span class="tier-badge free">MANDATORY DAILY</span>
                     <span class="live-metric-indicator" id="metric-health">Ready</span>
                 </div>
-                
                 <div class="card-heading-box">
                     <h3>Health Tracker</h3>
                 </div>
-                
-                <p class="card-comment-desc">Log exercise items, track body stats, and monitor vital parameters.</p>
+                <p class="card-comment-desc">Verified workouts, steps, warmup + cardio, calories burnt &amp; meal logging.</p>
             </div>
 
-            <!-- Module Tile: Sleep & Bedtime Monitoring -->
+            <!-- Tile: Sleep & Powernaps -->
             <div class="feature-launcher-card sleep-theme" data-target="Sleep_Monitoring">
                 <img src="./assets/5.jpeg" class="tile-card-bg-layer" alt="">
-                
                 <div class="card-status-header">
-                    <span class="tier-badge free">FREE MODULE</span>
+                    <span class="tier-badge free">RECOVERY</span>
                     <span class="live-metric-indicator" id="metric-sleep">Target: 8h</span>
                 </div>
-                
                 <div class="card-heading-box">
-                    <h3 style="display: flex; align-items: center; justify-content: center; gap: 8px;"><i class="fa-solid fa-moon" style="color: #c084fc;"></i> Sleep &amp; Bedtime</h3>
+                    <h3 style="display: flex; align-items: center; justify-content: center; gap: 8px;"><i class="fa-solid fa-moon" style="color: #c084fc;"></i> Sleep &amp; Powernaps</h3>
                 </div>
-                
-                <p class="card-comment-desc">Circadian rhythm tracking, smart wakeup alarm, and nighttime 15m screen guardian.</p>
+                <p class="card-comment-desc">Bedtime schedule, smart wakeup alarm (shakes + 50 steps) &amp; powernap recovery timers.</p>
             </div>
 
-                    <!-- Module Tile 5: AI Coach -->
-            <div class="feature-launcher-card ai-coach-theme" data-target="AI_Coach" style="cursor: pointer; border-color: rgba(0, 242, 254, 0.4);">
-                <div class="card-status-header">
-                    <span class="tier-badge free" style="background: rgba(0, 230, 118, 0.15); border: 1px solid #00e676; color: #00e676;">⚡ 100% FREE</span>
-                    <span class="live-metric-indicator" style="color: #00f2fe; border: 1px solid rgba(0, 242, 254, 0.3);">🟢 Cloud AI Active</span>
-                </div>
-                
-                <div class="card-heading-box">
-                    <h3 style="display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-brain" style="color: #00e5ff;"></i> Producto AI Coach</h3>
-                </div>
-                
-                <p class="card-comment-desc">Instant cognitive advice, biometrics diet breakdown, score debriefs, and Meta Llama cloud reasoning.</p>
-            </div>
-</div>
+        </div>
     </main>
 
-    <!-- Sticky Bottom Navigation Bar Layout -->
-    <nav class="portal-bottom-nav">
-        <a href="../index.html" class="bottom-nav-btn">
-            <i class="fa-solid fa-house"></i>
-            <span>Home</span>
+    <nav class="portal-bottom-nav" style="display: grid; grid-template-columns: repeat(5, 1fr);">
+        <a href="../index.html?view=ai" class="bottom-nav-btn">
+            <i class="fa-solid fa-brain"></i>
+            <span>AI</span>
         </a>
-        <a href="./index.html" class="bottom-nav-btn active">
-            <i class="fa-solid fa-cubes"></i>
-            <span>Features</span>
+        <a href="../index.html?view=tiles" class="bottom-nav-btn">
+            <i class="fa-solid fa-table-cells-large"></i>
+            <span>Tiles</span>
+        </a>
+        <a href="./Day Planner/planner-index.html" class="bottom-nav-btn">
+            <i class="fa-solid fa-calendar-check"></i>
+            <span>Planner</span>
+        </a>
+        <a href="./Health_Tracker/index.html" class="bottom-nav-btn">
+            <i class="fa-solid fa-heart-pulse"></i>
+            <span>Health</span>
         </a>
         <a href="../Me/index.html" class="bottom-nav-btn">
             <i class="fa-solid fa-user-astronaut"></i>

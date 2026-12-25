@@ -99,11 +99,17 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     private void handleIntentTarget(Intent intent) {
         if (intent != null && intent.getBooleanExtra("from_session_alarm", false)) {
             AlarmReceiver.stopAlarm();
-            webView.loadUrl("file:///android_asset/Features/Academics_Monitoring/index.html");
+            webView.loadUrl("file:///android_asset/index.html?view=tiles&openDialog=focus");
         } else if (intent != null && "run".equals(intent.getStringExtra("openSection"))) {
             webView.loadUrl("file:///android_asset/Features/Health_Tracker/index.html?section=run");
+        } else if (intent != null && "tiles".equals(intent.getStringExtra("openView"))) {
+            webView.loadUrl("file:///android_asset/index.html?view=tiles");
+        } else if (intent != null && "voice".equals(intent.getStringExtra("openView"))) {
+            webView.loadUrl("file:///android_asset/index.html?view=voice");
+        } else if (intent != null && "ai".equals(intent.getStringExtra("openView"))) {
+            webView.loadUrl("file:///android_asset/index.html?view=ai");
         } else if (webView.getUrl() == null) {
-            webView.loadUrl("file:///android_asset/index.html");
+            webView.loadUrl("file:///android_asset/index.html?view=ai");
         }
     }
 

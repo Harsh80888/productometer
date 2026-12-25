@@ -66,32 +66,37 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cat << 'EOF' > release_notes.md
-          ### 📱 Productometer Android Release v1.4.0 - Talkable Gemini AI Day Planner
+          ### 📱 Productometer v2.0.0 — Producto AI-First + Bento Tiles Menu (Safe Build)
 
-          Upgrade Producto AI into a Google Gemini-powered, voice-enabled, discussion-based Day Planner with live Android alarm & focus integration.
+          Complete refocus around **Producto AI**, verified execution, weekly goal sync, mandatory daily health, sleep & powernaps, unified dialogs, and a native Home Screen widget — with **all 3 risky special permissions removed** (`Usage Access`, `Accessibility Service`, `Display Over Other Apps`).
 
-          #### 🚀 Highlights in v1.4.0:
-          - **✨ Google Gemini API Integration (Primary AI Brain):**
-            - Connect your own Gemini API key via **Settings ⚙️** (password-masked with Show/Hide & **Test Key** button) or paste any `AIza...` key directly into chat.
-            - Supports `gemini-2.5-flash` (default), `gemini-flash-latest`, and `gemini-2.5-pro`, with automatic model fallback and Cloudflare Workers AI kept as an optional fallback.
-            - Custom food macro estimation now also uses Gemini when a key is configured.
-          - **🗓️ Discussion-First Full-Day Planning:**
-            - Producto AI reads your current time, bedtime/wake schedule, live score, biometrics, today's & tomorrow's real Day Planner tasks, and pending draft plan.
-            - Asks clarifying questions first, negotiates tweaks back-and-forth, and renders an interactive **Draft Plan Card** with **Apply + Alarms**, **Save Only**, and **Discard** buttons.
-            - Supports structured actions: `propose_plan`, `apply_plan`, `add_task`, `delete_task`, `clear_day`, `start_focus`, `set_bedtime`, and `set_wakeup_alarm`.
-          - **🎙️ Native Android Two-Way Voice (STT + TTS):**
-            - Added native `SpeechRecognizer` and `TextToSpeech` in `WebAppInterface.java` so you can talk hands-free and hear spoken replies inside the APK (with a header mute/unmute toggle).
-          - **🧹 Single Source of Truth & Storage Fix:**
-            - Removed the duplicate `ProductoBrain` copy embedded in `coach-ui.js`.
-            - Fixed `extractLiveMetrics` to read the real date-aware Day Planner keys (`productometer_planner_tasks_YYYY-MM-DD` and `productometer_chrono_planner_list`).
-            - Fixed multi-turn chat history (`content` field) and increased memory retention to 16 turns for smoother planning discussions.
-          - **🛡️ Banking Isolation & Alarm Fixes Preserved:**
-            - Includes all v1.3.2 accessibility hardening and session alarm reliability improvements.
+          #### 🚀 Highlights in v2.0.0:
+          - **🤖 AI-First Launch + Side Button to Bento Tiles Menu:**
+            - App opens straight into full-screen **Producto AI** (talkable Gemini planner + two-way voice).
+            - Persistent **`TILES`** side edge button (and header toggle) opens the sleek **Bento Tiles Menu** for manual planning & dialogs.
+            - Clear **`🔑 Insert / Paste Gemini API Key`** button (plus **`Clear`** & **`Test Key`**) inside Settings and top banner.
+          - **🧹 Cleaner & Safer Architecture:**
+            - Removed the **Score system**, **Academics Monitoring tab**, and **Screen Management tab**.
+            - Removed `PACKAGE_USAGE_STATS`, `BIND_ACCESSIBILITY_SERVICE`, `SYSTEM_ALERT_WINDOW`, and `QUERY_ALL_PACKAGES` from `AndroidManifest.xml` — zero banking app warnings, zero Restricted Settings, zero OEM Accessibility crash loops.
+          - **✅ Verified Execution & Auto-Completion:**
+            - Tasks complete automatically only when planned AND actually executed (Focus timer completion, logged workout/steps, logged meal, or sleep/nap completion).
+            - Manual ticking without proof is firmly resisted — especially for **Health** tasks.
+          - **💪 Mandatory Daily Health Activity + Declared Break Day:**
+            - Requires at least 15m workout/cardio or 3,000 steps daily unless you explicitly declare today a **Break Day** (with reason & consecutive-day awareness in Producto AI).
+          - **🏆 Weekly Goals ↔ Daily Tasks Synchronization (AI-Aware):**
+            - Automatically evaluates every weekly goal (`SYNCED` / `BEHIND` / `UNSCHEDULED`) and feeds it into Producto AI on every turn.
+          - **🎯 Focus Sessions & 🔔 Unified Alarms Dialogs:**
+            - **Focus Sessions Dialog:** view scheduled focus sessions, control live timers, and attach a focus session to any scheduled task.
+            - **Alarms & Reminders Dialog:** view & control every alarm in one list (Smart Wakeup Alarm, Bedtime reminder, Powernap alarms, and all task alarms).
+          - **🌙 Sleep Hours & Powernaps Tile + Dialog:**
+            - Shows today's night sleep + powernaps vs. target, bedtime/wake schedule, and a live 15m/20m/30m powernap timer with alarm.
+          - **🧩 Android Home Screen Widget (`ProductoWidgetProvider`):**
+            - Displays next upcoming task, mandatory health badge, and sleep hours with direct **`Open AI`** and **`Tiles Menu`** buttons (plus default tap preference in Settings).
 
           #### 📦 Direct Download:
           - Click **Productometer.apk** under Assets below to download and install.
           EOF
-          gh release create v1.4.0 dist/Productometer.apk \
-            --title "Productometer v1.4.0 - Android Release APK" \
+          gh release create v2.0.0 dist/Productometer.apk \
+            --title "Productometer v2.0.0 - Producto AI-First Release APK" \
             --notes-file release_notes.md || \
-          gh release upload v1.4.0 dist/Productometer.apk --clobber
+          gh release upload v2.0.0 dist/Productometer.apk --clobber

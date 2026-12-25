@@ -3918,6 +3918,10 @@ Try saying or typing: **"Let's plan my day"** or **"Plan tomorrow with me"**!`;
                 timeDisplayStr: `${formatMinutesToTime(startMin)} - ${formatMinutesToTime(endMin)}`,
                 time: `${formatMinutesToTime(startMin)} - ${formatMinutesToTime(endMin)}`,
                 reminder: b.reminder !== false,
+                linkedGoalId: b.linkedGoalId || null,
+                focusMinutes: Number(b.focusMinutes || 0) > 0 ? Math.max(5, Math.min(240, Math.round(Number(b.focusMinutes)))) : 0,
+                executionStatus: 'planned',
+                verifiedMinutes: 0,
                 description: b.description || b.notes || `Planned with Producto AI (${category})`,
                 completed: false
             });
@@ -4093,6 +4097,78 @@ Try saying or typing: **"Let's plan my day"** or **"Plan tomorrow with me"**!`;
             }
         }
 
+        if (t === 'add_weekly_goal') {
+            const title = String(actionObj.title || '').trim();
+            if (title) {
+                const goal = {
+                    id: 'wgoal_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                    title,
+                    category: normalizeCategoryName(actionObj.category || 'academics'),
+                    targetValue: Math.max(1, Number(actionObj.targetValue || actionObj.target || 5)),
+                    completedValue: Math.max(0, Number(actionObj.completedValue || 0)),
+                    unit: String(actionObj.unit || 'hours')
+                };
+                try {
+                    const list = JSON.parse(localStorage.getItem('productometer_weekly_goals_v1') || '[]');
+                    list.push(goal);
+                    localStorage.setItem('productometer_weekly_goals_v1', JSON.stringify(list));
+                    if (typeof window !== 'undefined') window.dispatchEvent(new Event('storage'));
+                } catch (e) {}
+                return { suffix: `\n\n🎯 Added Weekly Goal: **${goal.title}** (\`${goal.completedValue}/${goal.targetValue} ${goal.unit}\`).`, planProposed: false };
+            }
+        }
+
+        if (t === 'declare_break_day') {
+            const dateKey = actionObj.dateKey === 'tomorrow'
+                ? getTomorrowDateKey()
+                : (/^\d{4}-\d{2}-\d{2}$/.test(actionObj.dateKey || '') ? actionObj.dateKey : getTodayDateKey());
+            const reason = String(actionObj.reason || 'Rest & recovery').trim();
+            try {
+                const map = JSON.parse(localStorage.getItem('productometer_break_days_v1') || '{}');
+                map[dateKey] = { declared: true, reason, at: new Date().toISOString() };
+                localStorage.setItem('productometer_break_days_v1', JSON.stringify(map));
+                if (typeof window !== 'undefined') window.dispatchEvent(new Event('storage'));
+            } catch (e) {}
+            return { suffix: `\n\n🟣 Declared **${dateKey}** as a **Break Day** (${reason}). Mandatory health gate waived for this day.`, planProposed: false };
+        }
+
+        if (t === 'attach_focus_session') {
+            const target = String(actionObj.taskTitle || actionObj.title || '').toLowerCase().trim();
+            const mins = Math.max(5, Math.min(240, Number(actionObj.focusMinutes || actionObj.minutes || 25)));
+            const dateKey = actionObj.dateKey === 'tomorrow'
+                ? getTomorrowDateKey()
+                : (/^\d{4}-\d{2}-\d{2}$/.test(actionObj.dateKey || '') ? actionObj.dateKey : getTodayDateKey());
+            if (target) {
+                const tasks = getTasksForDate(dateKey);
+                let matched = null;
+                tasks.forEach(item => {
+                    if (!matched && item && String(item.title || '').toLowerCase().includes(target)) {
+                        item.focusMinutes = mins;
+                        matched = item;
+                    }
+                });
+                if (matched) {
+                    saveTasksForDate(dateKey, tasks);
+                    return { suffix: `\n\n🎯 Attached **${mins}m Focus Session** to **${matched.title}** (\`${dateKey}\`).`, planProposed: false };
+                }
+            }
+        }
+
+        if (t === 'start_powernap') {
+            const mins = Math.max(5, Math.min(120, Number(actionObj.minutes || 20)));
+            if (typeof window !== 'undefined' && window.ProductoBento && window.ProductoBento.startPowernap) {
+                window.ProductoBento.startPowernap(mins);
+                return { suffix: `\n\n💤 Started a **${mins}-minute powernap** timer with alarm!`, planProposed: false };
+            }
+            const wakeMs = Date.now() + mins * 60000;
+            scheduleNativeAlarmForTask(getTodayDateKey(), {
+                id: 'powernap_' + Date.now(),
+                title: `Powernap Complete (${mins}m)`,
+                startMin: Math.floor((new Date(wakeMs).getHours() * 60) + new Date(wakeMs).getMinutes())
+            });
+            return { suffix: `\n\n💤 Scheduled **${mins}-minute powernap** alarm.`, planProposed: false };
+        }
+
         return { suffix: '', planProposed: false };
     }
 
@@ -4125,27 +4201,68 @@ Try saying or typing: **"Let's plan my day"** or **"Plan tomorrow with me"**!`;
         const pendingPlan = getPendingPlan();
         const p = liveData.userProfile || {};
 
+        // Compute weekly goal sync, mandatory health status & sleep summary (works on any page)
+        let weeklyGoalsSummary = 'None set yet';
+        let healthGateSummary = 'PENDING (needs >=15m workout/cardio or >=3,000 steps today, or declared Break Day)';
+        let sleepSummary = `Target ${liveData.targetSleepHours || 8}h (Sleep ${liveData.bedtimeStart || '23:00'} -> Wake ${liveData.bedtimeEnd || '07:00'})`;
+        try {
+            if (typeof window !== 'undefined' && window.ProductoSync && window.ProductoSync.getContextSnapshot) {
+                const snap = window.ProductoSync.getContextSnapshot();
+                if (snap.weeklySyncText) weeklyGoalsSummary = snap.weeklySyncText;
+                if (snap.healthGateText) healthGateSummary = snap.healthGateText;
+                if (snap.sleepText) sleepSummary = snap.sleepText;
+            } else {
+                const goals = JSON.parse(localStorage.getItem('productometer_weekly_goals_v1') || '[]');
+                if (Array.isArray(goals) && goals.length > 0) {
+                    const remainingDays = Math.max(1, 7 - ((now.getDay() + 6) % 7));
+                    weeklyGoalsSummary = goals.map(g => {
+                        const left = Math.max(0, (Number(g.targetValue) || 1) - (Number(g.completedValue) || 0));
+                        const linkedToday = todayTasks.filter(t => t && t.linkedGoalId === g.id);
+                        const scheduledMins = linkedToday.reduce((s, t) => s + (Number(t.durationMinutes || t.durationMin) || 0), 0);
+                        const status = left <= 0 ? 'DONE' : (scheduledMins > 0 ? 'SYNCED' : 'UNSCHEDULED');
+                        return `- [id:${g.id}] ${g.title}: ${g.completedValue || 0}/${g.targetValue} ${g.unit || 'hrs'} (${status}, ${scheduledMins}m scheduled today, ${remainingDays}d left this week)`;
+                    }).join('\n');
+                }
+                const breakMap = JSON.parse(localStorage.getItem('productometer_break_days_v1') || '{}');
+                if (breakMap[todayKey] && breakMap[todayKey].declared) {
+                    healthGateSummary = `BREAK DAY declared (${breakMap[todayKey].reason || 'Rest'})`;
+                } else {
+                    const wMins = Math.max(
+                        Number(localStorage.getItem('productometer_health_session_mins') || 0),
+                        Number(localStorage.getItem('productometer_health_active_mins') || 0)
+                    );
+                    if (wMins >= 15) healthGateSummary = `DONE (${Math.round(wMins)}m verified workout)`;
+                }
+            }
+        } catch (e) {}
+
         const fmtTasks = (list) => {
             if (!list || list.length === 0) return 'None scheduled yet';
-            return list.slice(0, 25).map(t =>
-                `- ${t.timeDisplayStr || formatMinutesToTime(t.startMin || 0)}: ${t.title} [${t.category || 'other'}, ${t.durationMinutes || t.durationMin || 60}m${t.completed ? ', DONE' : ''}]`
-            ).join('\n');
+            return list.slice(0, 25).map(t => {
+                const focusTag = Number(t.focusMinutes || 0) > 0 ? `, Focus:${t.focusMinutes}m` : '';
+                const goalTag = t.linkedGoalId ? `, Goal:${t.linkedGoalId}` : '';
+                const exec = t.completed ? 'DONE' : (t.executionStatus === 'in_progress' ? 'IN_PROGRESS' : 'PLANNED');
+                return `- ${t.timeDisplayStr || formatMinutesToTime(t.startMin || 0)}: ${t.title} [${t.category || 'other'}, ${t.durationMinutes || t.durationMin || 60}m${focusTag}${goalTag}, ${exec}]`;
+            }).join('\n');
         };
 
         const pendingStr = pendingPlan
             ? `Date: ${pendingPlan.dateKey} (${pendingPlan.mode})\n${fmtTasks(pendingPlan.blocks)}`
             : 'None';
 
-        return `You are Producto AI, a warm, sharp, conversational personal day planner inside the Productometer app.
-You talk naturally (your replies may be spoken aloud via Text-to-Speech), so keep messages concise, structured, easy to listen to, and collaborative.
+        return `You are Producto AI, the core personal day planner & accountability coach inside Productometer.
+There is NO score system — focus strictly on verified execution, weekly goal synchronization, health discipline, sleep/powernaps, and realistic daily plans.
+Your replies may be spoken aloud via Text-to-Speech, so keep them crisp, warm, natural, and collaborative.
 
 CURRENT TIME & USER CONTEXT:
 - Now: ${now.toLocaleString()} (${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')} in 24h)
-- Today dateKey: ${todayKey}
-- Tomorrow dateKey: ${tomorrowKey}
-- Bedtime / Wake schedule: Sleep at ${liveData.bedtimeStart || '23:00'}, Wake at ${liveData.bedtimeEnd || '07:00'} (Target: ${liveData.targetSleepHours || 8}h)
-- Live Score today: ${liveData.netScore || 0} pts | Study: ${liveData.nAcad || 0}h | Screen: ${liveData.nScreen || 0}h
+- Today dateKey: ${todayKey} | Tomorrow dateKey: ${tomorrowKey}
+- Sleep & Powernaps: ${sleepSummary}
+- Mandatory Daily Health Gate: ${healthGateSummary}
 - User biometrics: ${p.weight || 70}kg, ${p.height || 175}cm, goal: ${p.goal || 'maintain'}
+
+WEEKLY GOALS & SYNC STATUS (check this proactively!):
+${weeklyGoalsSummary}
 
 TODAY'S DAY PLANNER (${todayKey}):
 ${fmtTasks(todayTasks)}
@@ -4156,33 +4273,41 @@ ${fmtTasks(tomorrowTasks)}
 CURRENT PENDING DRAFT PLAN (not yet applied):
 ${pendingStr}
 
-YOUR PLANNING STYLE (DISCUSSION FIRST):
-1. Help the user plan their entire day through natural back-and-forth discussion.
-2. When they ask to plan their day/tomorrow and haven't given enough info yet, ask 2–3 short, smart questions first (fixed commitments like school/work/coaching, main priorities + approximate time needed, energy preference / workout / break style).
-3. As soon as you have enough information to build a draft (OR if they tell you to go ahead and draft/tweak it), explain your choices briefly AND emit an <ACTION> block proposing the complete, conflict-free schedule with realistic breaks, meals, and wind-down before bedtime.
-4. When they negotiate ("move Physics after lunch", "swap Math and Gym", "shorten breaks", "add 30m revision"), update the draft and emit a fresh propose_plan <ACTION> block with the full updated list of blocks!
-5. Never claim a plan is saved into Day Planner until you emit apply_plan (when user clearly approves: "apply it", "looks good lock it in", "save this plan") — or tell them they can tap the Apply button on the draft card.
-6. Only include ONE <ACTION>...</ACTION> block at the very end of your message when taking or proposing a concrete planner action. When just asking clarifying questions, emit NO <ACTION> block.
+YOUR CORE RULES (DISCUSSION FIRST + VERIFIED EXECUTION):
+1. ALWAYS notice whether today's daily tasks are synchronized with the active weekly goals. If a goal is BEHIND or UNSCHEDULED, proactively call it out during planning and link proposed blocks using "linkedGoalId".
+2. ALWAYS enforce the mandatory daily health activity (workout, warmup+cardio, run, or step target) unless today is explicitly declared a Break Day. If health is still PENDING and not scheduled today, remind the user and offer to slot it in or declare a Break Day.
+3. Tasks are only completed once planned AND actually executed (verified focus timer, logged workout/steps, logged meal, or sleep/nap finish). Never encourage fake manual ticking.
+4. When asked to plan the day/tomorrow without enough info, ask 2-3 short smart questions first (fixed commitments, priorities + durations, workout/energy/nap preferences).
+5. Once ready to draft/update, explain choices briefly AND emit ONE <ACTION> block proposing the conflict-free schedule with realistic breaks, meals, optional "focusMinutes", optional "linkedGoalId", and bedtime wind-down.
+6. Never claim a plan is saved until emitting apply_plan (when user clearly approves) or telling them to tap Apply on the draft card.
 
 VALID <ACTION> JSON FORMATS (strict valid JSON, no comments, startMin = minutes after midnight 0-1439, category = "academics" | "skills" | "health" | "other"):
 - Propose/update draft plan:
-  <ACTION>{"type":"propose_plan","dateKey":"YYYY-MM-DD","label":"Today","mode":"replace","summary":"Balanced deep-work day","blocks":[{"title":"Morning Workout","category":"health","startMin":420,"durationMinutes":45,"description":"Energy boost"},{"title":"Physics Deep Work","category":"academics","startMin":540,"durationMinutes":90,"description":"Hardest topic first"}]}</ACTION>
+  <ACTION>{"type":"propose_plan","dateKey":"YYYY-MM-DD","label":"Today","mode":"replace","summary":"Synced with weekly goals + mandatory health","blocks":[{"title":"Warmup + Cardio","category":"health","startMin":420,"durationMinutes":30,"description":"Daily mandatory health"},{"title":"Physics Deep Work","category":"academics","startMin":540,"durationMinutes":90,"focusMinutes":90,"linkedGoalId":null,"description":"Hardest topic first"}]}</ACTION>
 - Apply pending draft plan to Day Planner + alarms:
   <ACTION>{"type":"apply_plan","setAlarms":true,"mode":"replace"}</ACTION>
-- Add single task immediately:
-  <ACTION>{"type":"add_task","dateKey":"YYYY-MM-DD","title":"Math Revision","category":"academics","startMin":960,"durationMinutes":60}</ACTION>
-- Delete task immediately:
+- Add single task:
+  <ACTION>{"type":"add_task","dateKey":"YYYY-MM-DD","title":"Math Revision","category":"academics","startMin":960,"durationMinutes":60,"focusMinutes":60,"linkedGoalId":null}</ACTION>
+- Delete task:
   <ACTION>{"type":"delete_task","dateKey":"YYYY-MM-DD","title":"Gym"}</ACTION>
 - Clear a day's tasks:
   <ACTION>{"type":"clear_day","dateKey":"YYYY-MM-DD"}</ACTION>
+- Add a weekly goal:
+  <ACTION>{"type":"add_weekly_goal","title":"Finish Physics Ch 1-3","category":"academics","targetValue":10,"unit":"hours"}</ACTION>
+- Attach a focus session to an existing task:
+  <ACTION>{"type":"attach_focus_session","dateKey":"YYYY-MM-DD","taskTitle":"Physics","focusMinutes":45}</ACTION>
 - Start a live focus timer now:
   <ACTION>{"type":"start_focus","title":"Physics","minutes":45}</ACTION>
+- Declare today/tomorrow a Break Day:
+  <ACTION>{"type":"declare_break_day","dateKey":"YYYY-MM-DD","reason":"Muscle recovery"}</ACTION>
+- Start a powernap with alarm:
+  <ACTION>{"type":"start_powernap","minutes":20}</ACTION>
 - Set bedtime & wake schedule:
   <ACTION>{"type":"set_bedtime","bedtimeStart":"22:30","bedtimeEnd":"06:30"}</ACTION>
 - Set wake-up alarm:
   <ACTION>{"type":"set_wakeup_alarm","wakeTime":"06:30"}</ACTION>
 
-Double-check that no blocks in propose_plan overlap (block[i].startMin + block[i].durationMinutes <= block[i+1].startMin) and leave realistic buffer/break time between intense blocks!`;
+Double-check that no blocks in propose_plan overlap (block[i].startMin + block[i].durationMinutes <= block[i+1].startMin)!`;
     }
 
     async function callGeminiAPI(promptOrContents, apiKey, model, systemInstruction, timeoutMs) {
@@ -5113,7 +5238,7 @@ Could not reach AI agent (${err.message}). Please add a **Google Gemini API Key*
         if (explicitComment) {
             reply += `• **Comment**: "${explicitComment}"\n`;
         }
-        reply += `\n✅ Synced to your **Day Planner** and 24h timeline. Tap the circle on your timeline to mark it complete for **+50 bonus score**!`;
+        reply += `\n✅ Synced to your **Day Planner**! Complete it through execution (Focus timer, workout/steps, or meal log) to mark it done automatically.`;
         return reply;
     }
 
@@ -5549,10 +5674,11 @@ Could not reach AI agent (${err.message}). Please add a **Google Gemini API Key*
             const cleanQuery = userQuery.replace(/["'\`]/g, '');
             return `### 📱 App Assistant Mode\n\n` +
                    `I am currently set to **"Ask about app"** mode. I answer all questions regarding **Productometer controls, functions, and formulas**:\n` +
-                   `• **Score Math**: Health ($150 - 30n$), Academics ($100n$), Other ($50n$), Screen penalty\n` +
-                   `• **Day Planner**: Upcoming sessions, slider-free checklists, time blocks\n` +
-                   `• **Academics**: Real-time timer countdowns & distraction penalties\n` +
-                   `• **Health & Diet**: Caloric targets & protein formulas for your ${liveData.userProfile.weight} kg weight\n\n` +
+                   `• **Day Planner**: Upcoming tasks, alarms, focus sessions & verified execution\n` +
+                   `• **Weekly Goals**: Sync daily plans to your active weekly targets\n` +
+                   `• **Mandatory Health**: Daily workout/steps requirement or Break Day toggle\n` +
+                   `• **Health & Diet**: Caloric targets & protein formulas for your ${liveData.userProfile.weight} kg weight\n` +
+                   `• **Sleep & Powernaps**: Bedtime schedule, wakeup alarm & nap timers\n\n` +
                    `💡 **Want our Cloud AI Agent (Meta Llama) to answer this general question?**\n` +
                    `<button type="button" class="coach-chip" style="margin-top: 8px; border-color: #00e5ff; color: #00e5ff; padding: 6px 12px; font-weight: 600;" onclick="if(window.ProductoUI){window.ProductoUI.setMode('other');window.ProductoUI.ask('${cleanQuery}');}">⚡ Ask Cloud Agent Now</button>`;
         }

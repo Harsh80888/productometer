@@ -527,6 +527,33 @@ const NativeBridge = {
                 window.AndroidBridge.stopSpeaking();
             }
         } catch (e) {}
+    },
+
+    // --- 🧩 HOME SCREEN WIDGET SYNC ---
+    updateWidgetData: (nextTask, meta, healthStatus) => {
+        try {
+            if (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge.updateWidgetData) {
+                window.AndroidBridge.updateWidgetData(String(nextTask || ''), String(meta || ''), String(healthStatus || 'PENDING'));
+            }
+        } catch (e) {}
+    },
+
+    setWidgetDefaultTarget: (target) => {
+        try {
+            localStorage.setItem('productometer_widget_default_target', target === 'tiles' ? 'tiles' : 'ai');
+            if (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge.setWidgetDefaultTarget) {
+                window.AndroidBridge.setWidgetDefaultTarget(target === 'tiles' ? 'tiles' : 'ai');
+            }
+        } catch (e) {}
+    },
+
+    getWidgetDefaultTarget: () => {
+        try {
+            if (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge.getWidgetDefaultTarget) {
+                return window.AndroidBridge.getWidgetDefaultTarget() || 'ai';
+            }
+        } catch (e) {}
+        return localStorage.getItem('productometer_widget_default_target') || 'ai';
     }
 };
 

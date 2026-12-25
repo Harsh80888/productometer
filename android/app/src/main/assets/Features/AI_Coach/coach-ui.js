@@ -42,12 +42,12 @@
     const APP_QUICK_ACTIONS = [
         { label: "🗓️ Plan My Day", query: "Let's plan my day together", switchToAuto: true },
         { label: "🌅 Plan Tomorrow", query: "Help me plan tomorrow", switchToAuto: true },
+        { label: "🔄 Sync Weekly Goals", query: "Check if today's tasks match my weekly goals and help me fix any gaps", switchToAuto: true },
+        { label: "💪 Daily Health Check", query: "Check my mandatory health activity for today and help me schedule or log it", switchToAuto: true },
         { label: "📊 Daily Debrief", query: "Summarise my day and give me debrief" },
         { label: "🏥 My Biometrics", query: "Retrieve my biometrics data from the health tab" },
-        { label: "⚡ 150-30n Formula", query: "How is the Productivity Score calculated?" },
         { label: "🥗 My Workout Diet", query: "Which diet I should take for active workout?" },
-        { label: "🌙 Sleep Guardian", query: "How does the Sleep and Bedtime Monitoring module work?" },
-        { label: "🛡️ Focus Shield", query: "What is the Shorts & Reels Blocker (Focus Shield)?" }
+        { label: "🌙 Sleep & Powernaps", query: "Help me optimize my bedtime and plan a powernap if needed", switchToAuto: true }
     ];
 
     const OTHER_QUICK_ACTIONS = [
@@ -321,9 +321,13 @@
                             <span id="geminiStatusBadge" style="font-size: 0.72rem; color: #94a3b8;">Not Set</span>
                         </div>
                         <div style="display: flex; gap: 6px; margin-bottom: 8px;">
-                            <input type="password" id="geminiApiKeyInput" class="coach-settings-input" placeholder="AIza..." style="flex: 1; margin-bottom: 0;" autocomplete="off" />
+                            <input type="password" id="geminiApiKeyInput" class="coach-settings-input" placeholder="Paste AIza... Gemini API key" style="flex: 1; margin-bottom: 0;" autocomplete="off" />
                             <button type="button" class="coach-btn-secondary" id="toggleGeminiKeyVisBtn" style="padding: 6px 10px; font-size: 0.74rem;">Show</button>
+                            <button type="button" class="coach-btn-secondary" id="clearGeminiKeyBtn" style="padding: 6px 10px; font-size: 0.74rem; color: #ff5252; border-color: rgba(255,82,82,0.4);">Clear</button>
                         </div>
+                        <button type="button" class="coach-btn-primary" id="pasteGeminiKeyBtn" style="width: 100%; margin-bottom: 8px; padding: 8px 12px; font-size: 0.78rem; background: rgba(0,242,254,0.16); color: #00f2fe; border: 1px solid rgba(0,242,254,0.45);">
+                            🔑 Insert / Paste Gemini API Key
+                        </button>
                         <div style="display: flex; gap: 8px; margin-bottom: 8px; align-items: center;">
                             <select id="geminiModelSelect" class="coach-settings-input" style="flex: 1.2; margin-bottom: 0;">
                                 <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended)</option>
@@ -334,12 +338,23 @@
                         </div>
                         <div id="geminiTestStatus" style="font-size: 0.72rem; color: #8b9bb4; min-height: 16px; margin-bottom: 4px;"></div>
                         <p class="coach-settings-desc" style="font-size: 0.72rem; color: #8b9bb4; margin: 0 0 8px;">
-                            Stored <strong>only on your device</strong>. Get a key at <code>aistudio.google.com</code>, or paste it straight into chat!
+                            Stored <strong>only on your device</strong>. Get a free key at <code>aistudio.google.com</code>, or paste it straight into chat!
                         </p>
                         <label class="coach-settings-checkbox">
                             <input type="checkbox" id="settingAutoSpeakCheckbox" checked />
                             <span>Speak replies aloud (two-way voice conversation)</span>
                         </label>
+                    </div>
+
+                    <hr class="coach-divider" style="margin: 10px 0; border-color: rgba(0, 242, 254, 0.2);" />
+
+                    <!-- Home Screen Widget Default Tap -->
+                    <div class="coach-settings-section">
+                        <span class="coach-settings-label">🧩 Home Screen Widget Opens:</span>
+                        <select id="settingWidgetTargetSelect" class="coach-settings-input" style="margin-bottom: 0;">
+                            <option value="ai">Producto AI (Default)</option>
+                            <option value="tiles">Bento Tiles Menu</option>
+                        </select>
                     </div>
 
                     <hr class="coach-divider" style="margin: 10px 0; border-color: rgba(0, 242, 254, 0.2);" />
@@ -613,6 +628,9 @@
         const geminiInput = document.getElementById('geminiApiKeyInput');
         const geminiModelSelect = document.getElementById('geminiModelSelect');
         const toggleKeyVisBtn = document.getElementById('toggleGeminiKeyVisBtn');
+        const clearGeminiKeyBtn = document.getElementById('clearGeminiKeyBtn');
+        const pasteGeminiKeyBtn = document.getElementById('pasteGeminiKeyBtn');
+        const widgetTargetSelect = document.getElementById('settingWidgetTargetSelect');
         const autoSpeakCheckbox = document.getElementById('settingAutoSpeakCheckbox');
         const weightInput = document.getElementById('settingWeightInput');
         const heightInput = document.getElementById('settingHeightInput');
@@ -631,6 +649,47 @@
             });
         }
 
+        if (clearGeminiKeyBtn && geminiInput) {
+            clearGeminiKeyBtn.addEventListener('click', () => {
+                geminiInput.value = '';
+                const brain = getBrain();
+                if (brain && brain.setCloudConfig) brain.setCloudConfig(undefined, '', undefined);
+                else localStorage.removeItem('chronocoach_gemini_key');
+                if (geminiTestStatus) {
+                    geminiTestStatus.textContent = 'API key cleared.';
+                    geminiTestStatus.style.color = '#94a3b8';
+                }
+                updateCoachHeaderStatus();
+            });
+        }
+
+        if (pasteGeminiKeyBtn && geminiInput) {
+            pasteGeminiKeyBtn.addEventListener('click', async () => {
+                try {
+                    if (navigator.clipboard && navigator.clipboard.readText) {
+                        const clip = (await navigator.clipboard.readText() || '').trim();
+                        if (clip && clip.startsWith('AIza')) {
+                            geminiInput.value = clip;
+                            geminiInput.type = 'text';
+                            if (toggleKeyVisBtn) toggleKeyVisBtn.textContent = 'Hide';
+                            if (geminiTestStatus) {
+                                geminiTestStatus.textContent = 'Pasted! Tap "Test Key" or "Save All Settings".';
+                                geminiTestStatus.style.color = '#00e676';
+                            }
+                            return;
+                        }
+                    }
+                } catch (e) {}
+                geminiInput.type = 'text';
+                if (toggleKeyVisBtn) toggleKeyVisBtn.textContent = 'Hide';
+                geminiInput.focus();
+                if (geminiTestStatus) {
+                    geminiTestStatus.textContent = 'Paste your AIza... key into the box above.';
+                    geminiTestStatus.style.color = '#00f2fe';
+                }
+            });
+        }
+
         function loadSettingsInputs() {
             const brain = getBrain();
             cfInput.value = (brain && brain.getCloudflareUrl ? brain.getCloudflareUrl() : localStorage.getItem('chronocoach_cf_url')) || 'https://producto-ai.harshitgupta8088.workers.dev';
@@ -638,6 +697,12 @@
             const savedModel = (brain && brain.getGeminiModel ? brain.getGeminiModel() : localStorage.getItem('chronocoach_gemini_model')) || 'gemini-2.5-flash';
             if (geminiModelSelect) geminiModelSelect.value = savedModel;
             if (autoSpeakCheckbox) autoSpeakCheckbox.checked = isAutoSpeakEnabled();
+            if (widgetTargetSelect) {
+                const wt = (window.NativeBridge && window.NativeBridge.getWidgetDefaultTarget)
+                    ? window.NativeBridge.getWidgetDefaultTarget()
+                    : (localStorage.getItem('productometer_widget_default_target') || 'ai');
+                widgetTargetSelect.value = wt === 'tiles' ? 'tiles' : 'ai';
+            }
 
             try {
                 const prof = JSON.parse(localStorage.getItem('productometer_health_profile') || '{}');
@@ -647,6 +712,17 @@
             goalSelect.value = localStorage.getItem('productometer_diet_goal') || 'maintain';
             updateCoachHeaderStatus();
         }
+
+        window.__openProductoSettingsInternal = function(focusKey) {
+            openCoachModal();
+            loadSettingsInputs();
+            if (cfTestStatus) cfTestStatus.textContent = '';
+            if (geminiTestStatus) geminiTestStatus.textContent = '';
+            settingsModal.style.display = 'flex';
+            if (focusKey && geminiInput) {
+                setTimeout(() => geminiInput.focus(), 80);
+            }
+        };
 
         settingsBtn.addEventListener('click', () => {
             loadSettingsInputs();
@@ -716,6 +792,15 @@
 
             if (autoSpeakCheckbox) setAutoSpeakEnabled(autoSpeakCheckbox.checked);
             updateSpeakToggleIcon();
+
+            if (widgetTargetSelect) {
+                const wt = widgetTargetSelect.value === 'tiles' ? 'tiles' : 'ai';
+                if (window.NativeBridge && window.NativeBridge.setWidgetDefaultTarget) {
+                    window.NativeBridge.setWidgetDefaultTarget(wt);
+                } else {
+                    localStorage.setItem('productometer_widget_default_target', wt);
+                }
+            }
 
             const brain = getBrain();
             if (brain && brain.setCloudConfig) {
@@ -924,24 +1009,25 @@
         const feed = document.getElementById('chronoCoachFeed');
         if (!feed) return;
 
-        let liveScore = 0;
-        let studyHours = 0;
         let hasKey = false;
+        let healthLine = 'Pending today';
+        let syncLine = 'No weekly goals yet';
         try {
             const brain = getBrain();
-            if (brain) {
-                const metrics = brain.extractLiveMetrics();
-                liveScore = metrics.netScore;
-                studyHours = metrics.nAcad;
-                hasKey = !!(brain.getGeminiApiKey && brain.getGeminiApiKey());
+            if (brain) hasKey = !!(brain.getGeminiApiKey && brain.getGeminiApiKey());
+            if (window.ProductoSync && window.ProductoSync.getContextSnapshot) {
+                const snap = window.ProductoSync.getContextSnapshot();
+                if (snap.healthBadgeLabel) healthLine = snap.healthBadgeLabel;
+                if (snap.weeklyShortLabel) syncLine = snap.weeklyShortLabel;
             }
         } catch (e) {}
 
-        const welcomeText = `👋 **Hey! I am Producto**, your talkable **AI Day Planner**.
-• **Live Score**: \`${liveScore > 0 ? '+' : ''}${liveScore} pts\` · **Study**: \`${studyHours.toFixed(1)}h\`
-• **Planner Brain**: ${hasKey ? '🟢 **Google Gemini Connected**' : '🟡 Add your Gemini API key in **Settings ⚙️** (or paste it here)'}
+        const welcomeText = `👋 **Hey! I am Producto**, your talkable **AI Day Planner & Accountability Partner**.
+• **Mandatory Health**: \`${healthLine}\`
+• **Weekly Goals**: \`${syncLine}\`
+• **Gemini Brain**: ${hasKey ? '🟢 **Connected**' : '🟡 Tap **Settings ⚙️** → **Insert Gemini API Key** (or paste it here)'}
 
-Tap **"🗓️ Plan My Day"** or hit the **mic** — tell me what's on your plate and we'll build and lock in your whole schedule together!`;
+Tap **"🗓️ Plan My Day"** or the **mic** — and use the **side button** anytime to open the **Bento Tiles Menu**!`;
 
         appendBotMessage(welcomeText);
     }
@@ -1091,6 +1177,8 @@ Tap **"🗓️ Plan My Day"** or hit the **mic** — tell me what's on your plat
         open: openVoiceMode,
         openVoice: openVoiceMode,
         openChat: openCoachModal,
+        openSettings: (focusKey) => { if (typeof window.__openProductoSettingsInternal === 'function') window.__openProductoSettingsInternal(!!focusKey); },
+        openApiKeySetup: () => { if (typeof window.__openProductoSettingsInternal === 'function') window.__openProductoSettingsInternal(true); },
         close: closeCoachModal,
         toggle: toggleCoachModal,
         ask: handleUserQuery,

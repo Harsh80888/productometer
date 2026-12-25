@@ -3,217 +3,215 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Productometer Portal - Home</title>
-    <!-- Google Fonts Framework Links -->
+    <title>Productometer — Producto AI</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <!-- FontAwesome Icons Framework Asset -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
+
     <link rel="stylesheet" href="./style.css">
     <link rel="stylesheet" href="./Home/home-style.css">
     <link rel="stylesheet" href="./Features/AI_Coach/coach-style.css">
 </head>
-<body class="cyberpunk-portal-body">
+<body class="cyberpunk-portal-body v2-body">
 
-    <!-- Top Fixed Status Ribbon HUD Header -->
-    <header class="portal-top-hud">
-        <div class="nav-branding-title">Productometer</div>
-        <button id="themeToggleBtn" class="theme-toggle-btn" aria-label="Toggle Light/Dark Mode" title="Toggle Light/Dark Theme">
-            <i class="fa-solid fa-sun" id="themeToggleIcon"></i>
-            <span id="themeToggleLabel">Light</span>
-        </button>
-        <div class="nav-diamond-hud" style="display: none !important;">💎 <span id="globalDiamondWallet">0</span></div>
+    <!-- Top Compact Header -->
+    <header class="portal-top-hud v2-header">
+        <div class="v2-header-left">
+            <div class="nav-branding-title" style="font-size: 1rem;">Productometer</div>
+            <button type="button" class="v2-health-pill" id="hdrHealthPill">
+                <i class="fa-solid fa-triangle-exclamation"></i> Health
+            </button>
+        </div>
+        <div class="v2-header-right">
+            <button type="button" class="v2-tiles-toggle-btn" id="hdrToggleViewBtn" title="Switch between Producto AI and Bento Tiles Menu">
+                <i class="fa-solid fa-table-cells-large"></i> Tiles
+            </button>
+            <button type="button" class="v2-icon-btn" id="hdrSettingsBtn" title="Settings &amp; Gemini API Key" aria-label="Settings">
+                <i class="fa-solid fa-gear"></i>
+            </button>
+            <button id="themeToggleBtn" class="v2-icon-btn" aria-label="Toggle Light/Dark Mode" title="Toggle Theme">
+                <i class="fa-solid fa-sun" id="themeToggleIcon"></i>
+            </button>
+        </div>
     </header>
 
-    <!-- Main Content Workspace Area Frame -->
-    <main class="portal-main-content">
-        <!-- 1. 📋 UPCOMING SESSIONS (FROM DAY PLANNER) - VISIBLE AT FIRST SIGHT -->
-        <section class="home-upcoming-section" style="margin-top: 0; margin-bottom: 20px;">
-            <div class="tasks-section-header">
-                <div class="upcoming-header-left">
-                    <div class="tasks-section-title"><i class="fa-solid fa-clock text-cyan"></i> Upcoming Sessions</div>
-                    <span class="upcoming-count-badge" id="upcomingCountBadge">0 Sessions</span>
-                </div>
-                <a href="./Features/Day Planner/planner-index.html" class="corner-edit-btn">
-                    <i class="fa-solid fa-plus"></i> Day Planner
-                </a>
+    <!-- Persistent Side Button to Open / Close Bento Tiles Menu -->
+    <button type="button" class="v2-side-edge-btn" id="sideTilesEdgeBtn" aria-label="Open Bento Tiles Menu" title="Open Bento Tiles Menu">
+        <i class="fa-solid fa-table-cells-large"></i>
+        <span>TILES</span>
+    </button>
+
+    <!-- ================================================================
+         VIEW 1: AI-FIRST FULL-SCREEN LAUNCH (PRODUCTO AI)
+         ================================================================ -->
+    <main class="v2-view" id="viewAI">
+        <div class="ai-home-wrap">
+            <!-- Live Sync & Gate Status Strip -->
+            <div class="ai-status-strip" id="aiStatusStrip"></div>
+
+            <!-- Clear Gemini API Key Banner (Hidden automatically once key is set) -->
+            <div class="ai-key-banner" id="aiKeyBanner" style="display: none;">
+                <span><strong>Connect Gemini AI</strong> to discuss &amp; plan your whole day.</span>
+                <button type="button" id="aiInsertKeyBtn">🔑 Insert Key</button>
             </div>
 
-            <!-- Dynamic Reflected Upcoming Sessions Container -->
-            <div class="home-tasks-bucket" id="homeTasksBucket">
-                <!-- Javascript dynamically populates upcoming sessions -->
-            </div>
-        </section>
-
-        <!-- 2. 🌟 TOTAL PRODUCTIVITY SCORE & CHRONOLOGICAL DAILY TREND GRAPH (AT TOP) -->
-        <section class="home-score-card">
-            <div class="score-card-header">
-                <div class="score-title-stack">
-                    <span class="hud-pill-tag"><i class="fa-solid fa-chart-line text-cyan"></i> DAILY PRODUCTIVITY CURVE</span>
-                    <h2 class="score-card-title">Productivity Score</h2>
-                </div>
-                <div class="score-rating-pill" id="homeScoreRatingPill">
-                    <i class="fa-solid fa-bolt" id="homeScoreRatingIcon"></i>
-                    <span id="homeScoreRatingText">Calculating...</span>
-                </div>
-            </div>
-
-            <!-- Big Score Readout & Math Chips Breakdown Row -->
-            <div class="score-stat-hero-row">
-                <div class="score-number-display">
-                    <span class="score-big-num" id="homeProductivityScore">0</span>
-                    <span class="score-max-unit">NET AP SCORE</span>
-                </div>
-
-                <!-- Math Formula Chips Deck -->
-                <div class="home-math-chips-deck">
-                    <div class="home-math-chip acad" title="Academics: +100n pts (n = hours)">
-                        <span class="home-chip-dot"></span>
-                        <div class="home-chip-meta">
-                            <span class="home-chip-lbl">Academics</span>
-                            <span class="home-chip-formula">100n</span>
-                        </div>
-                        <span class="home-chip-val" id="chipValAcad">+0</span>
-                    </div>
-
-                    <div class="home-math-chip health" title="Health: 150 - 30n pts (n = hours)">
-                        <span class="home-chip-dot"></span>
-                        <div class="home-chip-meta">
-                            <span class="home-chip-lbl">Health</span>
-                            <span class="home-chip-formula">150-30n</span>
-                        </div>
-                        <span class="home-chip-val" id="chipValHealth">+0</span>
-                    </div>
-
-                    <div class="home-math-chip other-prod" title="Other Productive Tasks: +50n pts (Skills/School)">
-                        <span class="home-chip-dot"></span>
-                        <div class="home-chip-meta">
-                            <span class="home-chip-lbl">Other Prod</span>
-                            <span class="home-chip-formula">50n</span>
-                        </div>
-                        <span class="home-chip-val" id="chipValOtherProd">+0</span>
-                    </div>
-
-                    <div class="home-math-chip screen" title="Non-productive Screen: -(50 + 50n) pts penalty">
-                        <span class="home-chip-dot"></span>
-                        <div class="home-chip-meta">
-                            <span class="home-chip-lbl">Screen</span>
-                            <span class="home-chip-formula">-(50+50n)</span>
-                        </div>
-                        <span class="home-chip-val" id="chipValScreen">0</span>
-                    </div>
-
-                    <div class="home-math-chip tasks" title="Tasks Bonus: +50 pts per completed session">
-                        <span class="home-chip-dot"></span>
-                        <div class="home-chip-meta">
-                            <span class="home-chip-lbl">Tasks Bonus</span>
-                            <span class="home-chip-formula">+50/ea</span>
-                        </div>
-                        <span class="home-chip-val" id="chipValTasks">+0</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Daily Chronological Canvas Trend Visualizer -->
-            <div class="score-graph-container" id="homeScoreGraphWrap">
-                <canvas id="dailyGraphCanvas" width="720" height="200"></canvas>
-            </div>
-        </section>
-
-        <!-- 2. ⚡ CORE LIVE METRICS DECK (CALORIES CONSUMED & TOTAL SCREENTIME) -->
-        <section class="home-metrics-grid">
-            <!-- Metric 1: Calories Consumed (from Health Tracker) -->
-            <a href="./Features/Health_Tracker/index.html" class="home-metric-tile calories-tile" id="tileHomeCalories" title="Open Health Tracker">
-                <div class="metric-tile-header">
-                    <div class="metric-icon-wrap calories">
-                        <i class="fa-solid fa-fire"></i>
-                    </div>
-                    <span class="metric-badge calories"><i class="fa-solid fa-heart-pulse"></i> Health</span>
-                </div>
-                <div class="metric-data-stack">
-                    <span class="hud-label">Calories Consumed</span>
-                    <h3 class="metric-big-val" id="homeCaloriesVal">0 <small>kcal</small></h3>
-                    <span class="metric-sub-caption" id="homeCaloriesSub">/ 2,000 kcal goal</span>
-                </div>
-                <!-- Mini Progress Track -->
-                <div class="metric-progress-track">
-                    <div class="metric-progress-fill calories" id="homeCaloriesBar" style="width: 0%;"></div>
-                </div>
-            </a>
-
-            <!-- Metric 2: Total Screentime (from Screen Management) -->
-            <a href="./Features/Screen_Management/index.html" class="home-metric-tile screentime-tile" id="tileHomeScreen" title="Open Screen Management">
-                <div class="metric-tile-header">
-                    <div class="metric-icon-wrap screentime">
-                        <i class="fa-solid fa-mobile-screen"></i>
-                    </div>
-                    <span class="metric-badge screentime"><i class="fa-solid fa-hourglass-half"></i> Screen</span>
-                </div>
-                <div class="metric-data-stack">
-                    <span class="hud-label">Total Screen Time</span>
-                    <h3 class="metric-big-val" id="homeScreenVal">0m</h3>
-                    <span class="metric-sub-caption" id="homeScreenSub">0m productive today</span>
-                </div>
-                <!-- Mini Progress Track -->
-                <div class="metric-progress-track">
-                    <div class="metric-progress-fill screentime" id="homeScreenBar" style="width: 0%;"></div>
-                </div>
-            </a>
-        </section>
-
-        <!-- 🌟 4. WEEKLY COMPARISON PERFORMANCE (AT BOTTOM) -->
-        <section class="home-weekly-section">
-            <div class="home-weekly-card">
-                <div class="weekly-card-header">
-                    <div class="weekly-title-stack">
-                        <span class="hud-pill-tag weekly"><i class="fa-solid fa-calendar-week text-magenta"></i> 7-DAY PERFORMANCE CYCLE</span>
-                        <h2 class="score-card-title">Weekly Comparison Analytics</h2>
-                    </div>
-                    <div class="weekly-metrics-deck">
-                        <div class="weekly-stat-chip total">
-                            <span class="weekly-chip-lbl">Week Total</span>
-                            <span class="weekly-chip-val" id="weeklyTotalScore">0</span>
-                        </div>
-                        <div class="weekly-stat-chip avg">
-                            <span class="weekly-chip-lbl">Daily Avg</span>
-                            <span class="weekly-chip-val" id="weeklyAvgScore">0</span>
-                        </div>
-                        <div class="weekly-stat-chip best">
-                            <span class="weekly-chip-lbl">Best Day</span>
-                            <span class="weekly-chip-val" id="weeklyBestDay">--</span>
+            <!-- Main Chat Workspace -->
+            <section class="ai-chat-surface">
+                <div class="ai-chat-topbar">
+                    <div class="ai-chat-topbar-left">
+                        <div class="ai-orb"><i class="fa-solid fa-brain"></i></div>
+                        <div>
+                            <div class="ai-chat-title">Producto AI</div>
+                            <div class="ai-chat-sub" id="aiHubStatusText">Checking Gemini...</div>
                         </div>
                     </div>
+                    <button type="button" class="bento-tiny-btn" onclick="if(window.ProductoUI&&window.ProductoUI.openSettings)window.ProductoUI.openSettings(true);">
+                        <i class="fa-solid fa-key"></i> API Key
+                    </button>
                 </div>
 
-                <div class="weekly-canvas-container">
-                    <canvas id="weeklyGraphCanvas" width="720" height="200"></canvas>
+                <div class="ai-quick-row">
+                    <button type="button" class="ai-chip" data-prompt="Let's plan my day together">🗓️ Plan My Day</button>
+                    <button type="button" class="ai-chip" data-prompt="Help me plan tomorrow">🌅 Plan Tomorrow</button>
+                    <button type="button" class="ai-chip" data-prompt="Check if today's tasks match my weekly goals and fix any gaps">🔄 Weekly Sync</button>
+                    <button type="button" class="ai-chip" data-prompt="Check my mandatory health activity for today">💪 Daily Health</button>
+                    <button type="button" class="ai-chip" data-prompt="Help me schedule a 20 minute powernap and optimize tonight's bedtime">🌙 Sleep &amp; Nap</button>
                 </div>
 
-                <!-- Multi-Colored 7-Day Legend -->
-                <div class="weekly-days-legend">
-                    <span class="day-legend-pill mon"><span class="day-dot"></span> Mon</span>
-                    <span class="day-legend-pill tue"><span class="day-dot"></span> Tue</span>
-                    <span class="day-legend-pill wed"><span class="day-dot"></span> Wed</span>
-                    <span class="day-legend-pill thu"><span class="day-dot"></span> Thu</span>
-                    <span class="day-legend-pill fri"><span class="day-dot"></span> Fri</span>
-                    <span class="day-legend-pill sat"><span class="day-dot"></span> Sat</span>
-                    <span class="day-legend-pill sun"><span class="day-dot"></span> Sun</span>
-                </div>
-            </div>
-        </section>
+                <div class="ai-messages-feed" id="aiHubFeed"></div>
+
+                <form class="ai-input-row" id="aiHubForm">
+                    <button type="button" class="ai-mic-circle" id="aiHubMicBtn" aria-label="Voice Input" title="Talk to Producto AI">
+                        <i class="fa-solid fa-microphone"></i>
+                    </button>
+                    <input type="text" id="aiHubInput" placeholder="Discuss &amp; plan your day..." autocomplete="off" />
+                    <button type="submit" class="ai-send-circle" aria-label="Send">
+                        <i class="fa-solid fa-arrow-up"></i>
+                    </button>
+                </form>
+            </section>
+        </div>
     </main>
 
-    <!-- 🎛️ PREMIUM STICKY BOTTOM NAVIGATION BAR SHORTCUTS -->
-    <nav class="portal-bottom-nav">
-        <a href="./index.html" class="bottom-nav-btn active">
-            <i class="fa-solid fa-house"></i>
-            <span>Home</span>
+    <!-- ================================================================
+         VIEW 2: BENTO TILES MENU (MANUAL PLANNING & DIALOGS)
+         ================================================================ -->
+    <main class="v2-view hidden" id="viewTiles">
+        <div class="bento-stack">
+
+            <!-- Row 1: Full-width Upcoming Task -->
+            <section class="bento-tile accent-cyan" id="tileUpcoming">
+                <div class="bento-upcoming">
+                    <div class="bento-upcoming-left">
+                        <div class="bento-upcoming-eyebrow"><i class="fa-solid fa-clock"></i> Upcoming Task</div>
+                        <div class="bento-upcoming-name" id="bentoUpcomingName">No upcoming tasks</div>
+                        <div class="bento-upcoming-time" id="bentoUpcomingTime">Tap to open Day Planner</div>
+                    </div>
+                    <button type="button" class="bento-tiny-btn primary" id="bentoUpcomingStartBtn" style="display:none;">
+                        <i class="fa-solid fa-play"></i> Start
+                    </button>
+                </div>
+            </section>
+
+            <!-- Row 2: To Do List (Left tall) | Activity + Nutrition + Sleep (Right stack) -->
+            <section class="bento-row-2">
+                <!-- Left: To Do List -->
+                <div class="bento-tile accent-cyan" id="tileTodo" style="display:flex; flex-direction:column;">
+                    <div class="bento-tile-hdr">
+                        <span class="bento-tile-title"><i class="fa-solid fa-list-check" style="color:#00e5ff;"></i> To Do List</span>
+                        <button type="button" class="bento-tiny-btn primary" id="btnQuickAddTask">+ Add</button>
+                    </div>
+                    <div class="bento-todo-list" id="bentoTodoList"></div>
+                </div>
+
+                <!-- Right Stack -->
+                <div class="bento-right-col">
+                    <!-- Activity -->
+                    <div class="bento-tile accent-green" id="tileActivity">
+                        <div class="bento-tile-hdr" style="margin-bottom:4px;">
+                            <span class="bento-tile-title"><i class="fa-solid fa-person-running" style="color:#00e676;"></i> Activity</span>
+                        </div>
+                        <div id="bentoActivityBody"></div>
+                    </div>
+
+                    <!-- Nutrition -->
+                    <div class="bento-tile accent-green" id="tileNutrition">
+                        <div class="bento-tile-hdr" style="margin-bottom:4px;">
+                            <span class="bento-tile-title"><i class="fa-solid fa-utensils" style="color:#00e676;"></i> Nutrition</span>
+                        </div>
+                        <div id="bentoNutritionBody"></div>
+                    </div>
+
+                    <!-- Sleep Hours (Night + Powernaps) -->
+                    <div class="bento-tile accent-purple" id="tileSleep">
+                        <div class="bento-tile-hdr" style="margin-bottom:4px;">
+                            <span class="bento-tile-title"><i class="fa-solid fa-moon" style="color:#c084fc;"></i> Sleep Hours</span>
+                        </div>
+                        <div id="bentoSleepBody"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Row 3: Goals of the Week (60%) | Alarms & Focus Sessions (40%) -->
+            <section class="bento-row-3">
+                <!-- Left: Weekly Goals + Sync -->
+                <div class="bento-tile accent-amber" id="tileGoals">
+                    <div class="bento-tile-hdr">
+                        <span class="bento-tile-title"><i class="fa-solid fa-bullseye" style="color:#ffb300;"></i> Goals of the Week</span>
+                    </div>
+                    <div id="bentoGoalsBody"></div>
+                </div>
+
+                <!-- Right Stack: Alarms & Reminders + Focus Sessions -->
+                <div class="bento-right-col">
+                    <div class="bento-tile accent-purple" id="tileAlarms">
+                        <div class="bento-tile-hdr" style="margin-bottom:4px;">
+                            <span class="bento-tile-title"><i class="fa-solid fa-bell" style="color:#c084fc;"></i> Alarms</span>
+                        </div>
+                        <div id="bentoAlarmsBody"></div>
+                    </div>
+                    <div class="bento-tile accent-cyan" id="tileFocus">
+                        <div class="bento-tile-hdr" style="margin-bottom:4px;">
+                            <span class="bento-tile-title"><i class="fa-solid fa-crosshairs" style="color:#00e5ff;"></i> Focus</span>
+                        </div>
+                        <div id="bentoFocusBody"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Row 4: Producto AI Dock -->
+            <section class="bento-tile bento-ai-dock" id="tileAIDock">
+                <button type="button" class="ai-mic-circle" id="bentoDockMicBtn" aria-label="Voice Input">
+                    <i class="fa-solid fa-microphone"></i>
+                </button>
+                <div style="flex:1; min-width:0;">
+                    <div class="bento-ai-dock-text">Producto AI</div>
+                    <div class="bento-ai-dock-sub">Tap to discuss &amp; plan your day</div>
+                </div>
+                <i class="fa-solid fa-sparkles" style="color:#00e5ff; font-size:1.1rem;"></i>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Simplified Bottom Navigation (No Academics, No Screen Management) -->
+    <nav class="portal-bottom-nav v2-nav">
+        <a href="./index.html?view=ai" class="bottom-nav-btn active" id="navBtnAI">
+            <i class="fa-solid fa-brain"></i>
+            <span>AI</span>
         </a>
-        <a href="./Features/index.html" class="bottom-nav-btn">
-            <i class="fa-solid fa-cubes"></i>
-            <span>Features</span>
+        <a href="./index.html?view=tiles" class="bottom-nav-btn" id="navBtnTiles">
+            <i class="fa-solid fa-table-cells-large"></i>
+            <span>Tiles</span>
+        </a>
+        <a href="./Features/Day Planner/planner-index.html" class="bottom-nav-btn">
+            <i class="fa-solid fa-calendar-check"></i>
+            <span>Planner</span>
+        </a>
+        <a href="./Features/Health_Tracker/index.html" class="bottom-nav-btn">
+            <i class="fa-solid fa-heart-pulse"></i>
+            <span>Health</span>
         </a>
         <a href="./Me/index.html" class="bottom-nav-btn">
             <i class="fa-solid fa-user-astronaut"></i>
@@ -221,10 +219,10 @@
         </a>
     </nav>
 
-    <script src="./Home/scripts.js"></script>
-    <script src="./main-portal.js"></script>
     <script src="./native-bridge.js"></script>
+    <script src="./main-portal.js"></script>
     <script src="./Features/AI_Coach/coach-brain.js"></script>
     <script src="./Features/AI_Coach/coach-ui.js"></script>
+    <script src="./Home/bento-app.js"></script>
 </body>
 </html>
