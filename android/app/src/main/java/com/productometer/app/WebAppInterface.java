@@ -18,13 +18,23 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Process;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
 import android.widget.Toast;
+
+import androidx.core.content.ContextCompat;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -35,6 +45,7 @@ import java.util.Calendar;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.Map;
@@ -44,9 +55,19 @@ public class WebAppInterface {
 
     private static final Map<String, String> ICON_CACHE = new ConcurrentHashMap<>();
     private final Context context;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private WebView attachedWebView;
+    private SpeechRecognizer speechRecognizer;
+    private TextToSpeech textToSpeech;
+    private boolean ttsReady = false;
+    private String pendingTtsText = null;
 
     public WebAppInterface(Context context) {
         this.context = context.getApplicationContext();
+    }
+
+    public void attachWebView(WebView webView) {
+        this.attachedWebView = webView;
     }
 
     /**
@@ -1381,5 +1402,181 @@ public class WebAppInterface {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private void dispatchVoiceResult(final String text, final boolean isFinal) {
+        mainHandler.post(() -> {
+            if (attachedWebView == null) return;
+            try {
+                String safeText = JSONObject.quote(text != null ? text : "");
+                attachedWebView.evaluateJavascript(
+                        "if(window.__onProductoVoiceResult){window.__onProductoVoiceResult(" + safeText + "," + isFinal + ");}",
+                        null
+                );
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private void dispatchVoiceError(final String message) {
+        mainHandler.post(() -> {
+            if (attachedWebView == null) return;
+            try {
+                String safeMsg = JSONObject.quote(message != null ? message : "Voice input error");
+                attachedWebView.evaluateJavascript(
+                        "if(window.__onProductoVoiceError){window.__onProductoVoiceError(" + safeMsg + ");}",
+                        null
+                );
+            } catch (Exception ignored) {}
+        });
+    }
+
+    @JavascriptInterface
+    public boolean startVoiceListening() {
+        if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            dispatchVoiceError("Microphone permission required. Allow it in App Settings.");
+            return false;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            dispatchVoiceError("Speech recognition unavailable on this device.");
+            return false;
+        }
+        mainHandler.post(() -> {
+            try {
+                if (speechRecognizer != null) {
+                    speechRecognizer.cancel();
+                    speechRecognizer.destroy();
+                    speechRecognizer = null;
+                }
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context);
+                speechRecognizer.setRecognitionListener(new RecognitionListener() {
+                    @Override public void onReadyForSpeech(Bundle params) {}
+                    @Override public void onBeginningOfSpeech() {}
+                    @Override public void onRmsChanged(float rmsdB) {}
+                    @Override public void onBufferReceived(byte[] buffer) {}
+                    @Override public void onEndOfSpeech() {}
+                    @Override public void onEvent(int eventType, Bundle params) {}
+
+                    @Override
+                    public void onError(int error) {
+                        String msg;
+                        switch (error) {
+                            case SpeechRecognizer.ERROR_NO_MATCH:
+                            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
+                                msg = "Didn't catch that. Tap mic to try again.";
+                                break;
+                            case SpeechRecognizer.ERROR_NETWORK:
+                            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
+                                msg = "Network needed for speech recognition.";
+                                break;
+                            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
+                                msg = "Microphone permission required.";
+                                break;
+                            default:
+                                msg = "Tap mic to try speaking again.";
+                                break;
+                        }
+                        dispatchVoiceError(msg);
+                    }
+
+                    @Override
+                    public void onResults(Bundle results) {
+                        ArrayList<String> matches = results != null ? results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) : null;
+                        String best = (matches != null && !matches.isEmpty()) ? matches.get(0) : "";
+                        dispatchVoiceResult(best, true);
+                    }
+
+                    @Override
+                    public void onPartialResults(Bundle partialResults) {
+                        ArrayList<String> matches = partialResults != null ? partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) : null;
+                        if (matches != null && !matches.isEmpty()) {
+                            dispatchVoiceResult(matches.get(0), false);
+                        }
+                    }
+                });
+
+                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
+                intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                speechRecognizer.startListening(intent);
+            } catch (Exception e) {
+                dispatchVoiceError("Could not start voice listener.");
+            }
+        });
+        return true;
+    }
+
+    @JavascriptInterface
+    public void stopVoiceListening() {
+        mainHandler.post(() -> {
+            try {
+                if (speechRecognizer != null) {
+                    speechRecognizer.stopListening();
+                    speechRecognizer.cancel();
+                }
+            } catch (Exception ignored) {}
+        });
+    }
+
+    @JavascriptInterface
+    public void speakText(final String text) {
+        if (text == null || text.trim().isEmpty()) return;
+        mainHandler.post(() -> {
+            try {
+                if (textToSpeech == null) {
+                    pendingTtsText = text;
+                    textToSpeech = new TextToSpeech(context, status -> {
+                        if (status == TextToSpeech.SUCCESS) {
+                            ttsReady = true;
+                            try {
+                                textToSpeech.setLanguage(Locale.US);
+                                textToSpeech.setSpeechRate(1.02f);
+                            } catch (Exception ignored) {}
+                            if (pendingTtsText != null) {
+                                String toSpeak = pendingTtsText;
+                                pendingTtsText = null;
+                                textToSpeech.speak(toSpeak, TextToSpeech.QUEUE_FLUSH, null, "producto_tts");
+                            }
+                        }
+                    });
+                } else if (ttsReady) {
+                    textToSpeech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "producto_tts");
+                } else {
+                    pendingTtsText = text;
+                }
+            } catch (Exception ignored) {}
+        });
+    }
+
+    @JavascriptInterface
+    public void stopSpeaking() {
+        mainHandler.post(() -> {
+            try {
+                pendingTtsText = null;
+                if (textToSpeech != null) {
+                    textToSpeech.stop();
+                }
+            } catch (Exception ignored) {}
+        });
+    }
+
+    public void cleanupVoice() {
+        mainHandler.post(() -> {
+            try {
+                if (speechRecognizer != null) {
+                    speechRecognizer.cancel();
+                    speechRecognizer.destroy();
+                    speechRecognizer = null;
+                }
+                if (textToSpeech != null) {
+                    textToSpeech.stop();
+                    textToSpeech.shutdown();
+                    textToSpeech = null;
+                }
+                ttsReady = false;
+                attachedWebView = null;
+            } catch (Exception ignored) {}
+        });
     }
 }

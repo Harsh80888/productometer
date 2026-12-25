@@ -241,14 +241,21 @@ var ProductoBrain = (function() {
                 }
             }
 
-            // B. Read Day Planner Tasks
-            const rawPlanner = localStorage.getItem('productometer_tasks') || localStorage.getItem('day_planner_tasks');
+            // B. Read Day Planner Tasks (real date-aware storage with legacy fallbacks)
+            const todayDk = (function() {
+                const dt = new Date();
+                return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            })();
+            const rawPlanner = localStorage.getItem('productometer_planner_tasks_' + todayDk) ||
+                               localStorage.getItem('productometer_chrono_planner_list') ||
+                               localStorage.getItem('productometer_tasks') ||
+                               localStorage.getItem('day_planner_tasks');
             if (rawPlanner) {
                 const parsed = JSON.parse(rawPlanner);
                 if (Array.isArray(parsed)) {
                     plannerList = parsed;
                     totalTasksCount = plannerList.length;
-                    completedTasksCount = plannerList.filter(t => t.completed || t.status === 'completed' || t.isCompleted).length;
+                    completedTasksCount = plannerList.filter(t => t && (t.completed || t.status === 'completed' || t.isCompleted)).length;
                 }
             }
 
@@ -380,6 +387,7 @@ var ProductoBrain = (function() {
             screenScore,
             completedTasksCount,
             totalTasksCount,
+            todayTasks: plannerList,
             tasksBonus,
             netScore,
             caloriesConsumed,
@@ -3677,32 +3685,33 @@ True productivity is not working until you collapse:
 
     // --- 6. CONVERSATIONAL API KEY HANDLER ---
     function checkAndHandleApiKeyInput(rawQuery) {
-        const m = rawQuery.match(/(AIzaSy[A-Za-z0-9_\-]+)/);
+        if (!rawQuery) return null;
+        const m = String(rawQuery).match(/(AIza[0-9A-Za-z_\-]{30,})/);
         if (m) {
             const key = m[1];
+            const model = getGeminiModel();
             if (typeof window !== 'undefined') {
                 window.PRODUCTO_GEMINI_KEY = key;
-                localStorage.setItem('chronocoach_gemini_key', key);
+                try { localStorage.setItem('chronocoach_gemini_key', key); } catch (e) {}
             }
-            return `### ⚡ Gemini Agent Connected & Activated! 🟢
+            return `### ⚡ Google Gemini Connected & Activated! 🟢
 
-` +
-                   `Your Google Gemini API Key has been saved directly to your local device.
+Your Gemini API key has been saved locally on your device.
 
-` +
-                   `• **Agent Status**: 🟢 **Online · Direct Connection**
-` +
-                   `• **Model**: Google Gemini 1.5 Flash (1,500 queries/day free)
-` +
-                   `• **Personal Context**: Calibrated with your live score & body stats
+• **Model**: \`${model}\`
+• **Mode**: Talkable Interactive Day Planner + Live App Assistant
+• **Context Synced**: Your bedtime/wake schedule, Day Planner tasks, score & biometrics
 
-` +
-                   `*Ask me any open-ended or out-of-the-box question now, and I will connect directly to Gemini with zero delay!*`;
+Try saying or typing: **"Let's plan my day"** or **"Plan tomorrow with me"**!`;
         }
         return null;
     }
 
-    // --- 6. DUAL CLOUD AI DISPATCHER (GEMINI API + CLOUDFLARE) ---
+    // --- 6. DUAL CLOUD AI DISPATCHER (GEMINI API PRIMARY + CLOUDFLARE FALLBACK) ---
+    const PENDING_PLAN_KEY = 'producto_pending_plan_v1';
+    const PLAN_DISCUSSION_KEY = 'producto_plan_discussion_active_v1';
+    const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+
     function getCloudflareUrl() {
         const defaultWorkerUrl = 'https://producto-ai.harshitgupta8088.workers.dev';
         if (typeof window !== 'undefined') {
@@ -3713,29 +3722,591 @@ True productivity is not working until you collapse:
 
     function getGeminiApiKey() {
         if (typeof window !== 'undefined') {
-            return window.PRODUCTO_GEMINI_KEY || localStorage.getItem('chronocoach_gemini_key') || '';
+            return (window.PRODUCTO_GEMINI_KEY || localStorage.getItem('chronocoach_gemini_key') || '').trim();
         }
         return '';
     }
 
-    function setCloudConfig(cfUrl, geminiKey) {
+    function getGeminiModel() {
+        if (typeof window !== 'undefined') {
+            return (localStorage.getItem('chronocoach_gemini_model') || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL;
+        }
+        return DEFAULT_GEMINI_MODEL;
+    }
+
+    function setCloudConfig(cfUrl, geminiKey, geminiModel) {
         if (typeof window !== 'undefined') {
             if (cfUrl !== undefined) {
                 window.PRODUCTO_CF_URL = cfUrl;
-                localStorage.setItem('chronocoach_cf_url', cfUrl);
+                try { localStorage.setItem('chronocoach_cf_url', cfUrl); } catch (e) {}
             }
             if (geminiKey !== undefined) {
                 window.PRODUCTO_GEMINI_KEY = geminiKey;
-                localStorage.setItem('chronocoach_gemini_key', geminiKey);
+                try { localStorage.setItem('chronocoach_gemini_key', geminiKey); } catch (e) {}
+            }
+            if (geminiModel !== undefined && geminiModel.trim()) {
+                try { localStorage.setItem('chronocoach_gemini_model', geminiModel.trim()); } catch (e) {}
             }
         }
     }
 
+    function formatDateKey(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const day = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    function getTomorrowDateKey() {
+        const d = new Date();
+        d.setDate(d.getDate() + 1);
+        return formatDateKey(d);
+    }
+
+    function getTasksForDate(dateKey) {
+        try {
+            const raw = localStorage.getItem('productometer_planner_tasks_' + dateKey);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) return parsed;
+            }
+            if (dateKey === getTodayDateKey()) {
+                const leg = localStorage.getItem('productometer_chrono_planner_list');
+                if (leg) {
+                    const parsed = JSON.parse(leg);
+                    if (Array.isArray(parsed)) return parsed;
+                }
+            }
+        } catch (e) {}
+        return [];
+    }
+
+    function saveTasksForDate(dateKey, tasks) {
+        try {
+            tasks.sort((a, b) => (a.startMin || 0) - (b.startMin || 0));
+            localStorage.setItem('productometer_planner_tasks_' + dateKey, JSON.stringify(tasks));
+            if (dateKey === getTodayDateKey()) {
+                localStorage.setItem('productometer_chrono_planner_list', JSON.stringify(tasks));
+            }
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('storage'));
+            }
+        } catch (e) {
+            console.error('[ProductoBrain] Failed saving tasks for ' + dateKey, e);
+        }
+    }
+
+    function scheduleNativeAlarmForTask(dateKey, task) {
+        try {
+            if (!window.NativeBridge || !window.NativeBridge.isAvailable()) return false;
+            const scheduleFn = window.NativeBridge.scheduleAlarm || window.NativeBridge.scheduleTaskAlarm;
+            if (!scheduleFn || !task) return false;
+            const parts = String(dateKey).split('-').map(Number);
+            if (parts.length !== 3 || parts.some(isNaN)) return false;
+            const startMin = parseInt(task.startMin, 10) || 0;
+            const schedH = Math.floor(startMin / 60);
+            const schedM = startMin % 60;
+            const schedDate = new Date(parts[0], parts[1] - 1, parts[2], schedH, schedM, 0);
+            if (schedDate.getTime() > Date.now()) {
+                scheduleFn.call(
+                    window.NativeBridge,
+                    task.id,
+                    task.title,
+                    task.timeDisplayStr || formatMinutesToTime(startMin),
+                    schedDate.getTime()
+                );
+                return true;
+            }
+        } catch (e) {}
+        return false;
+    }
+
+    function cancelNativeAlarmForTask(taskId) {
+        try {
+            if (!window.NativeBridge || !window.NativeBridge.isAvailable() || !taskId) return;
+            const cancelFn = window.NativeBridge.cancelAlarm || window.NativeBridge.cancelTaskAlarm;
+            if (cancelFn) cancelFn.call(window.NativeBridge, taskId);
+        } catch (e) {}
+    }
+
+    function getPendingPlan() {
+        try {
+            const raw = localStorage.getItem(PENDING_PLAN_KEY);
+            if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return null;
+    }
+
+    function savePendingPlan(planObj) {
+        try {
+            localStorage.setItem(PENDING_PLAN_KEY, JSON.stringify(planObj));
+            localStorage.setItem(PLAN_DISCUSSION_KEY, 'true');
+        } catch (e) {}
+    }
+
+    function clearPendingPlan() {
+        try {
+            localStorage.removeItem(PENDING_PLAN_KEY);
+        } catch (e) {}
+    }
+
+    function getActivePlanDiscussionState() {
+        try {
+            return localStorage.getItem(PLAN_DISCUSSION_KEY) === 'true';
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function setActivePlanDiscussionState(active) {
+        try {
+            if (active) localStorage.setItem(PLAN_DISCUSSION_KEY, 'true');
+            else localStorage.removeItem(PLAN_DISCUSSION_KEY);
+        } catch (e) {}
+    }
+
+    function clearPlanDiscussionState() {
+        clearPendingPlan();
+        setActivePlanDiscussionState(false);
+    }
+
+    function categoryColorFor(cat) {
+        const c = String(cat || '').toLowerCase();
+        if (c === 'health' || c === 'fitness') return '#00e676';
+        if (c === 'skills' || c === 'skill') return '#ffb300';
+        if (c === 'other' || c === 'break' || c === 'personal' || c === 'meal') return '#d500f9';
+        return '#00e5ff';
+    }
+
+    function normalizeCategoryName(cat) {
+        const c = String(cat || '').toLowerCase().trim();
+        if (c === 'health' || c === 'fitness' || c === 'workout') return 'health';
+        if (c === 'skills' || c === 'skill' || c === 'coding') return 'skills';
+        if (c === 'academics' || c === 'academic' || c === 'study' || c === 'school') return 'academics';
+        return 'other';
+    }
+
+    function parseAnyStartMinutes(b) {
+        if (typeof b.startMin === 'number' && isFinite(b.startMin)) return Math.max(0, Math.min(1439, Math.round(b.startMin)));
+        if (typeof b.start === 'string') {
+            const parsed = parseTimeToMinutes(b.start);
+            if (parsed !== null) return parsed;
+        }
+        return null;
+    }
+
+    function sanitizePlanBlocks(rawBlocks) {
+        if (!Array.isArray(rawBlocks)) return [];
+        const cleaned = [];
+        rawBlocks.forEach((b, idx) => {
+            if (!b || !b.title) return;
+            const startMin = parseAnyStartMinutes(b);
+            if (startMin === null) return;
+            const rawDur = Number(b.durationMinutes || b.durationMin || b.duration || 60);
+            const durationMinutes = Math.max(5, Math.min(720, isFinite(rawDur) ? Math.round(rawDur) : 60));
+            const category = normalizeCategoryName(b.category);
+            const color = categoryColorFor(category);
+            const endMin = Math.min(1440, startMin + durationMinutes);
+            cleaned.push({
+                id: 'aiplan_' + Date.now() + '_' + idx + '_' + Math.floor(Math.random() * 1000),
+                title: String(b.title).trim().toUpperCase(),
+                category,
+                color,
+                startMin,
+                durationMin: durationMinutes,
+                durationMinutes,
+                timeDisplayStr: `${formatMinutesToTime(startMin)} - ${formatMinutesToTime(endMin)}`,
+                time: `${formatMinutesToTime(startMin)} - ${formatMinutesToTime(endMin)}`,
+                reminder: b.reminder !== false,
+                description: b.description || b.notes || `Planned with Producto AI (${category})`,
+                completed: false
+            });
+        });
+        cleaned.sort((a, b) => a.startMin - b.startMin);
+        return cleaned;
+    }
+
+    function applyPlanToDayPlanner(planObj, setAlarms, mode) {
+        const plan = planObj || getPendingPlan();
+        if (!plan || !Array.isArray(plan.blocks) || plan.blocks.length === 0) {
+            return { ok: false, count: 0, alarmsSet: 0, message: 'No pending day plan to apply.' };
+        }
+        const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(plan.dateKey || '') ? plan.dateKey : getTodayDateKey();
+        const applyMode = mode || plan.mode || 'replace';
+        const newBlocks = sanitizePlanBlocks(plan.blocks);
+        if (newBlocks.length === 0) {
+            return { ok: false, count: 0, alarmsSet: 0, message: 'Plan contained no valid time blocks.' };
+        }
+
+        let finalTasks = [];
+        if (applyMode === 'merge') {
+            finalTasks = getTasksForDate(dateKey).slice();
+            newBlocks.forEach(nb => finalTasks.push(nb));
+        } else {
+            // Preserve completed tasks from earlier in the same day so progress isn't lost
+            const existingCompleted = getTasksForDate(dateKey).filter(t => t && t.completed);
+            finalTasks = existingCompleted.concat(newBlocks);
+        }
+
+        saveTasksForDate(dateKey, finalTasks);
+
+        let alarmsSet = 0;
+        if (setAlarms) {
+            newBlocks.forEach(nb => {
+                if (nb.reminder !== false && scheduleNativeAlarmForTask(dateKey, nb)) {
+                    alarmsSet++;
+                }
+            });
+        }
+
+        clearPlanDiscussionState();
+        return {
+            ok: true,
+            dateKey,
+            count: newBlocks.length,
+            alarmsSet,
+            tasks: newBlocks
+        };
+    }
+
+    function executeStructuredAction(actionObj) {
+        if (!actionObj || !actionObj.type) return { suffix: '', planProposed: false };
+        const t = String(actionObj.type).toLowerCase();
+
+        if (t === 'propose_plan') {
+            const rawDate = String(actionObj.dateKey || '').trim();
+            const dateKey = rawDate === 'tomorrow'
+                ? getTomorrowDateKey()
+                : (/^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : getTodayDateKey());
+            const blocks = sanitizePlanBlocks(actionObj.blocks || []);
+            if (blocks.length > 0) {
+                const plan = {
+                    dateKey,
+                    label: actionObj.label || (dateKey === getTomorrowDateKey() ? 'Tomorrow' : (dateKey === getTodayDateKey() ? 'Today' : dateKey)),
+                    mode: actionObj.mode === 'merge' ? 'merge' : 'replace',
+                    summary: actionObj.summary || '',
+                    blocks,
+                    updatedAt: new Date().toISOString()
+                };
+                savePendingPlan(plan);
+                return { suffix: '\n\n[[PRODUCTO_PLAN_CARD]]', planProposed: true };
+            }
+            return { suffix: '', planProposed: false };
+        }
+
+        if (t === 'apply_plan') {
+            const res = applyPlanToDayPlanner(null, actionObj.setAlarms !== false, actionObj.mode);
+            if (res.ok) {
+                return {
+                    suffix: `\n\n✅ **Applied ${res.count} blocks** to Day Planner (\`${res.dateKey}\`)${res.alarmsSet > 0 ? ` and scheduled **${res.alarmsSet} native alarms**` : ''}!`,
+                    planProposed: false
+                };
+            }
+            return { suffix: `\n\n⚠️ *${res.message}*`, planProposed: false };
+        }
+
+        if (t === 'add_task') {
+            const dateKey = actionObj.dateKey === 'tomorrow'
+                ? getTomorrowDateKey()
+                : (/^\d{4}-\d{2}-\d{2}$/.test(actionObj.dateKey || '') ? actionObj.dateKey : getTodayDateKey());
+            const blocks = sanitizePlanBlocks([actionObj.task || actionObj]);
+            if (blocks.length > 0) {
+                const task = blocks[0];
+                const existing = getTasksForDate(dateKey);
+                existing.push(task);
+                saveTasksForDate(dateKey, existing);
+                const alarmed = scheduleNativeAlarmForTask(dateKey, task);
+                return {
+                    suffix: `\n\n✅ Added **${task.title}** (\`${task.timeDisplayStr}\`) to \`${dateKey}\`${alarmed ? ' with alarm 🔔' : ''}.`,
+                    planProposed: false
+                };
+            }
+        }
+
+        if (t === 'delete_task') {
+            const dateKey = actionObj.dateKey === 'tomorrow'
+                ? getTomorrowDateKey()
+                : (/^\d{4}-\d{2}-\d{2}$/.test(actionObj.dateKey || '') ? actionObj.dateKey : getTodayDateKey());
+            const target = String(actionObj.title || '').toLowerCase().trim();
+            if (target) {
+                const existing = getTasksForDate(dateKey);
+                const kept = [];
+                let removed = 0;
+                existing.forEach(item => {
+                    if (item && String(item.title || '').toLowerCase().includes(target)) {
+                        cancelNativeAlarmForTask(item.id);
+                        removed++;
+                    } else {
+                        kept.push(item);
+                    }
+                });
+                if (removed > 0) {
+                    saveTasksForDate(dateKey, kept);
+                    return { suffix: `\n\n🗑️ Removed **${removed}** matching task(s) from \`${dateKey}\`.`, planProposed: false };
+                }
+            }
+        }
+
+        if (t === 'clear_day') {
+            const dateKey = actionObj.dateKey === 'tomorrow'
+                ? getTomorrowDateKey()
+                : (/^\d{4}-\d{2}-\d{2}$/.test(actionObj.dateKey || '') ? actionObj.dateKey : getTodayDateKey());
+            const existing = getTasksForDate(dateKey);
+            existing.forEach(item => { if (item && item.id) cancelNativeAlarmForTask(item.id); });
+            saveTasksForDate(dateKey, []);
+            clearPendingPlan();
+            return { suffix: `\n\n🧹 Cleared Day Planner for \`${dateKey}\`.`, planProposed: false };
+        }
+
+        if (t === 'start_focus') {
+            const title = String(actionObj.title || 'Focus Session');
+            const mins = Math.max(1, Math.min(240, Number(actionObj.minutes || actionObj.durationMinutes || 25)));
+            if (window.NativeBridge && window.NativeBridge.startFocusSession) {
+                window.NativeBridge.startFocusSession(title, mins * 60);
+                return { suffix: `\n\n🎯 Started **${mins}-minute** focus session: **${title}**!`, planProposed: false };
+            }
+        }
+
+        if (t === 'set_bedtime') {
+            const start = String(actionObj.bedtimeStart || '');
+            const end = String(actionObj.bedtimeEnd || '');
+            if (/^\d{2}:\d{2}$/.test(start) && /^\d{2}:\d{2}$/.test(end)) {
+                try {
+                    localStorage.setItem('productometer_bedtime_start', start);
+                    localStorage.setItem('productometer_bedtime_end', end);
+                } catch (e) {}
+                if (window.NativeBridge && window.NativeBridge.setBedtimeSchedule) {
+                    window.NativeBridge.setBedtimeSchedule(true, start, end);
+                }
+                return { suffix: `\n\n🌙 Updated bedtime schedule: **${start}** → Wake **${end}**.`, planProposed: false };
+            }
+        }
+
+        if (t === 'set_wakeup_alarm') {
+            const wake = String(actionObj.wakeTime || '');
+            if (/^\d{2}:\d{2}$/.test(wake)) {
+                try { localStorage.setItem('productometer_bedtime_end', wake); } catch (e) {}
+                if (window.NativeBridge && window.NativeBridge.scheduleSmartWakeupAlarm) {
+                    window.NativeBridge.scheduleSmartWakeupAlarm(wake);
+                }
+                return { suffix: `\n\n⏰ Smart Wakeup Alarm set for **${wake}**.`, planProposed: false };
+            }
+        }
+
+        return { suffix: '', planProposed: false };
+    }
+
+    function extractAndRunActionBlock(rawText) {
+        if (!rawText) return { cleanText: '', actionSuffix: '' };
+        let cleanText = rawText;
+        let actionSuffix = '';
+        const actionRegex = /<ACTION>\s*([\s\S]*?)\s*<\/ACTION>/gi;
+        let match;
+        while ((match = actionRegex.exec(rawText)) !== null) {
+            const jsonStr = match[1].trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+            try {
+                const parsed = JSON.parse(jsonStr);
+                const res = executeStructuredAction(parsed);
+                if (res && res.suffix) actionSuffix += res.suffix;
+            } catch (e) {
+                console.warn('[ProductoBrain] Failed parsing ACTION block:', e);
+            }
+        }
+        cleanText = cleanText.replace(actionRegex, '').trim();
+        return { cleanText, actionSuffix };
+    }
+
+    function buildPlannerSystemInstruction(liveData) {
+        const now = new Date();
+        const todayKey = getTodayDateKey();
+        const tomorrowKey = getTomorrowDateKey();
+        const todayTasks = getTasksForDate(todayKey);
+        const tomorrowTasks = getTasksForDate(tomorrowKey);
+        const pendingPlan = getPendingPlan();
+        const p = liveData.userProfile || {};
+
+        const fmtTasks = (list) => {
+            if (!list || list.length === 0) return 'None scheduled yet';
+            return list.slice(0, 25).map(t =>
+                `- ${t.timeDisplayStr || formatMinutesToTime(t.startMin || 0)}: ${t.title} [${t.category || 'other'}, ${t.durationMinutes || t.durationMin || 60}m${t.completed ? ', DONE' : ''}]`
+            ).join('\n');
+        };
+
+        const pendingStr = pendingPlan
+            ? `Date: ${pendingPlan.dateKey} (${pendingPlan.mode})\n${fmtTasks(pendingPlan.blocks)}`
+            : 'None';
+
+        return `You are Producto AI, a warm, sharp, conversational personal day planner inside the Productometer app.
+You talk naturally (your replies may be spoken aloud via Text-to-Speech), so keep messages concise, structured, easy to listen to, and collaborative.
+
+CURRENT TIME & USER CONTEXT:
+- Now: ${now.toLocaleString()} (${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')} in 24h)
+- Today dateKey: ${todayKey}
+- Tomorrow dateKey: ${tomorrowKey}
+- Bedtime / Wake schedule: Sleep at ${liveData.bedtimeStart || '23:00'}, Wake at ${liveData.bedtimeEnd || '07:00'} (Target: ${liveData.targetSleepHours || 8}h)
+- Live Score today: ${liveData.netScore || 0} pts | Study: ${liveData.nAcad || 0}h | Screen: ${liveData.nScreen || 0}h
+- User biometrics: ${p.weight || 70}kg, ${p.height || 175}cm, goal: ${p.goal || 'maintain'}
+
+TODAY'S DAY PLANNER (${todayKey}):
+${fmtTasks(todayTasks)}
+
+TOMORROW'S DAY PLANNER (${tomorrowKey}):
+${fmtTasks(tomorrowTasks)}
+
+CURRENT PENDING DRAFT PLAN (not yet applied):
+${pendingStr}
+
+YOUR PLANNING STYLE (DISCUSSION FIRST):
+1. Help the user plan their entire day through natural back-and-forth discussion.
+2. When they ask to plan their day/tomorrow and haven't given enough info yet, ask 2–3 short, smart questions first (fixed commitments like school/work/coaching, main priorities + approximate time needed, energy preference / workout / break style).
+3. As soon as you have enough information to build a draft (OR if they tell you to go ahead and draft/tweak it), explain your choices briefly AND emit an <ACTION> block proposing the complete, conflict-free schedule with realistic breaks, meals, and wind-down before bedtime.
+4. When they negotiate ("move Physics after lunch", "swap Math and Gym", "shorten breaks", "add 30m revision"), update the draft and emit a fresh propose_plan <ACTION> block with the full updated list of blocks!
+5. Never claim a plan is saved into Day Planner until you emit apply_plan (when user clearly approves: "apply it", "looks good lock it in", "save this plan") — or tell them they can tap the Apply button on the draft card.
+6. Only include ONE <ACTION>...</ACTION> block at the very end of your message when taking or proposing a concrete planner action. When just asking clarifying questions, emit NO <ACTION> block.
+
+VALID <ACTION> JSON FORMATS (strict valid JSON, no comments, startMin = minutes after midnight 0-1439, category = "academics" | "skills" | "health" | "other"):
+- Propose/update draft plan:
+  <ACTION>{"type":"propose_plan","dateKey":"YYYY-MM-DD","label":"Today","mode":"replace","summary":"Balanced deep-work day","blocks":[{"title":"Morning Workout","category":"health","startMin":420,"durationMinutes":45,"description":"Energy boost"},{"title":"Physics Deep Work","category":"academics","startMin":540,"durationMinutes":90,"description":"Hardest topic first"}]}</ACTION>
+- Apply pending draft plan to Day Planner + alarms:
+  <ACTION>{"type":"apply_plan","setAlarms":true,"mode":"replace"}</ACTION>
+- Add single task immediately:
+  <ACTION>{"type":"add_task","dateKey":"YYYY-MM-DD","title":"Math Revision","category":"academics","startMin":960,"durationMinutes":60}</ACTION>
+- Delete task immediately:
+  <ACTION>{"type":"delete_task","dateKey":"YYYY-MM-DD","title":"Gym"}</ACTION>
+- Clear a day's tasks:
+  <ACTION>{"type":"clear_day","dateKey":"YYYY-MM-DD"}</ACTION>
+- Start a live focus timer now:
+  <ACTION>{"type":"start_focus","title":"Physics","minutes":45}</ACTION>
+- Set bedtime & wake schedule:
+  <ACTION>{"type":"set_bedtime","bedtimeStart":"22:30","bedtimeEnd":"06:30"}</ACTION>
+- Set wake-up alarm:
+  <ACTION>{"type":"set_wakeup_alarm","wakeTime":"06:30"}</ACTION>
+
+Double-check that no blocks in propose_plan overlap (block[i].startMin + block[i].durationMinutes <= block[i+1].startMin) and leave realistic buffer/break time between intense blocks!`;
+    }
+
+    async function callGeminiAPI(promptOrContents, apiKey, model, systemInstruction, timeoutMs) {
+        const modelsToTry = [model || DEFAULT_GEMINI_MODEL];
+        if (modelsToTry[0] !== 'gemini-flash-latest') modelsToTry.push('gemini-flash-latest');
+        if (modelsToTry[0] !== 'gemini-2.5-flash' && modelsToTry[1] !== 'gemini-2.5-flash') modelsToTry.push('gemini-2.5-flash');
+
+        let lastErr = null;
+        for (let i = 0; i < modelsToTry.length; i++) {
+            const mdl = modelsToTry[i];
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mdl)}:generateContent`;
+            const body = {
+                contents: Array.isArray(promptOrContents)
+                    ? promptOrContents
+                    : [{ role: 'user', parts: [{ text: String(promptOrContents) }] }],
+                generationConfig: {
+                    temperature: 0.7,
+                    maxOutputTokens: 4096
+                }
+            };
+            if (systemInstruction) {
+                body.system_instruction = { parts: [{ text: systemInstruction }] };
+            }
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), timeoutMs || 18000);
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-goog-api-key': apiKey
+                    },
+                    body: JSON.stringify(body),
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    const msg = (data && data.error && data.error.message) ? data.error.message : `HTTP ${response.status}`;
+                    lastErr = new Error(msg);
+                    // Only fallback to next model if model not found / unsupported
+                    if (response.status === 404 || /not found|not supported/i.test(msg)) {
+                        continue;
+                    }
+                    lastErr.noFallback = true;
+                    throw lastErr;
+                }
+
+                const candidate = data && data.candidates && data.candidates[0];
+                const text = candidate && candidate.content && Array.isArray(candidate.content.parts)
+                    ? candidate.content.parts.map(pt => pt.text || '').join('')
+                    : '';
+                if (!text) {
+                    throw new Error('Empty response returned by Gemini.');
+                }
+                return { text, model: mdl };
+            } catch (err) {
+                lastErr = err;
+                if (err && err.noFallback) throw lastErr;
+                if (i === modelsToTry.length - 1) throw lastErr;
+            }
+        }
+        throw lastErr || new Error('Gemini request failed.');
+    }
+
+    async function testGeminiKey(apiKey, model) {
+        const key = String(apiKey || getGeminiApiKey() || '').trim();
+        if (!key) return { ok: false, message: 'Please enter a Gemini API key first.' };
+        try {
+            const res = await callGeminiAPI('Reply with just: OK', key, model || getGeminiModel(), 'Respond concisely.', 10000);
+            return { ok: true, model: res.model, message: `Connected! (${res.model})` };
+        } catch (err) {
+            return { ok: false, message: err && err.message ? err.message : 'Connection failed.' };
+        }
+    }
+
     async function dispatchCloudAI(userQuery, liveData, history) {
-        const cfUrl = getCloudflareUrl().trim() || 'https://producto-ai.harshitgupta8088.workers.dev';
+        const geminiKey = getGeminiApiKey();
         const p = liveData.userProfile;
         history = history || getConversationMemory();
 
+        // 1. Primary: Direct Google Gemini API (when key is configured)
+        if (geminiKey) {
+            try {
+                const systemInstruction = buildPlannerSystemInstruction(liveData);
+                const recent = history.slice(-14);
+                const contents = [];
+                recent.forEach(m => {
+                    if (!m) return;
+                    const msgText = String(m.content || m.text || '').replace(/\[\[PRODUCTO_PLAN_CARD\]\]/g, '').trim();
+                    if (!msgText) return;
+                    const role = (m.role === 'assistant' || m.role === 'bot' || m.role === 'model') ? 'model' : 'user';
+                    contents.push({ role, parts: [{ text: msgText.slice(0, 1800) }] });
+                });
+                // Ensure the latest turn is the user's current query
+                if (contents.length === 0 || contents[contents.length - 1].role !== 'user' || contents[contents.length - 1].parts[0].text !== userQuery) {
+                    contents.push({ role: 'user', parts: [{ text: userQuery }] });
+                }
+                // Gemini requires alternating roles starting with 'user'
+                const normalizedContents = [];
+                contents.forEach(c => {
+                    if (normalizedContents.length === 0 && c.role !== 'user') return;
+                    if (normalizedContents.length > 0 && normalizedContents[normalizedContents.length - 1].role === c.role) {
+                        normalizedContents[normalizedContents.length - 1].parts[0].text += '\n' + c.parts[0].text;
+                    } else {
+                        normalizedContents.push(c);
+                    }
+                });
+
+                const res = await callGeminiAPI(normalizedContents, geminiKey, getGeminiModel(), systemInstruction, 20000);
+                const { cleanText, actionSuffix } = extractAndRunActionBlock(res.text);
+                return `${cleanText}${actionSuffix}`;
+            } catch (err) {
+                console.warn('[Producto] Gemini API call failed:', err);
+                return `### ⚠️ Gemini Connection Notice
+
+Could not reach Gemini (${err.message}). Please check your API key, quota, or internet connection in **Settings ⚙️**!`;
+            }
+        }
+
+        // 2. Fallback: Cloudflare Workers AI
+        const cfUrl = getCloudflareUrl().trim() || 'https://producto-ai.harshitgupta8088.workers.dev';
         try {
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 14000);
@@ -3774,7 +4345,7 @@ True productivity is not working until you collapse:
 ${data.response}
 
 ---
-*⚡ 100% Free Edge AI · Powered by Meta Llama · Zero API Keys*`;
+*💡 Add your Google Gemini API key in **Settings ⚙️** (or paste it in chat) to unlock interactive, discussion-based full-day planning!*`;
             } else {
                 throw new Error(data.error || "Invalid response format from worker");
             }
@@ -3782,7 +4353,7 @@ ${data.response}
             console.warn("[Producto] Cloud AI call failed:", err);
             return `### ⚠️ Cloud Connection Notice
 
-Could not reach Cloudflare AI agent (${err.message}). Please check your internet connection or verify your worker in **Settings ⚙️**!`;
+Could not reach AI agent (${err.message}). Please add a **Google Gemini API Key** in **Settings ⚙️** (or paste it here) and check your internet connection!`;
         }
     }
 
@@ -3902,41 +4473,49 @@ Could not reach Cloudflare AI agent (${err.message}). Please check your internet
                    `*💡 Example: "log 140 calories and 4g protein"*`;
         }
 
-        const cfUrl = getCloudflareUrl().trim() || 'https://producto-ai.harshitgupta8088.workers.dev';
         const systemPrompt = `You are a strict nutritional database parser. The user wants to log food: '${rawQuery}'. ` +
                              `Extract the food name and quantity, and estimate the nutritional macros. ` +
                              `Respond with ONLY a single valid JSON object, no explanation, no markdown ticks: ` +
                              `{"food": "<Clean Food Name>", "qty": <number>, "unit": "<unit>", "calories": <number>, "protein": <number>, "carbs": <number>, "fat": <number>, "isVeg": <boolean>}`;
 
         try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 12000);
-
-            const response = await fetch(cfUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    prompt: systemPrompt,
-                    history: []
-                }),
-                signal: controller.signal
-            });
-            clearTimeout(timeoutId);
-
-            if (!response.ok) {
-                throw new Error(`Cloud server returned HTTP ${response.status}`);
-            }
-
-            const data = await response.json();
             let nutrition = null;
+            const geminiKey = getGeminiApiKey();
+            if (geminiKey) {
+                const gRes = await callGeminiAPI(systemPrompt, geminiKey, getGeminiModel(), 'Return ONLY valid JSON.', 12000);
+                const gm = gRes.text.match(/\{[^{}]*\}/);
+                if (gm) {
+                    try { nutrition = JSON.parse(gm[0]); } catch (e) {}
+                }
+            } else {
+                const cfUrl = getCloudflareUrl().trim() || 'https://producto-ai.harshitgupta8088.workers.dev';
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 12000);
 
-            if (data && data.response) {
-                if (typeof data.response === 'object' && data.response !== null) {
-                    nutrition = data.response;
-                } else if (typeof data.response === 'string') {
-                    const m = data.response.match(/\{[^{}]*\}/);
-                    if (m) {
-                        try { nutrition = JSON.parse(m[0]); } catch (e) {}
+                const response = await fetch(cfUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        prompt: systemPrompt,
+                        history: []
+                    }),
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+
+                if (!response.ok) {
+                    throw new Error(`Cloud server returned HTTP ${response.status}`);
+                }
+
+                const data = await response.json();
+                if (data && data.response) {
+                    if (typeof data.response === 'object' && data.response !== null) {
+                        nutrition = data.response;
+                    } else if (typeof data.response === 'string') {
+                        const m = data.response.match(/\{[^{}]*\}/);
+                        if (m) {
+                            try { nutrition = JSON.parse(m[0]); } catch (e) {}
+                        }
                     }
                 }
             }
@@ -4153,7 +4732,7 @@ Could not reach Cloudflare AI agent (${err.message}). Please check your internet
     function saveConversationMemory(memory) {
         try {
             if (typeof localStorage === 'undefined') return;
-            const trimmed = memory.slice(-10);
+            const trimmed = memory.slice(-16);
             localStorage.setItem(CHAT_MEMORY_KEY, JSON.stringify(trimmed));
         } catch (e) {}
     }
@@ -4504,6 +5083,7 @@ Could not reach Cloudflare AI agent (${err.message}). Please check your internet
             timeDisplayStr: formattedTime,
             time: formattedTime,
             color: color,
+            reminder: true,
             comment: explicitComment || undefined,
             completed: false,
             createdAt: new Date().toISOString()
@@ -4522,11 +5102,14 @@ Could not reach Cloudflare AI agent (${err.message}). Please check your internet
             console.error("[Producto Coach] Error saving task:", e);
         }
 
+        const alarmScheduled = scheduleNativeAlarmForTask(todayKey, newTask);
+
         let reply = `### 🗓️ Task Scheduled Successfully!\n\n` +
                     `• **Title**: \`${newTask.title}\`\n` +
                     `• **Category**: ${category.toUpperCase()} (${color})\n` +
                     `• **Time Window**: \`${formattedTime}\`\n` +
-                    `• **Duration**: **${durationMin} minutes** (${(durationMin / 60).toFixed(1).replace('.0', '')} hr)\n`;
+                    `• **Duration**: **${durationMin} minutes** (${(durationMin / 60).toFixed(1).replace('.0', '')} hr)\n` +
+                    (alarmScheduled ? `• **Alarm**: 🔔 Scheduled on your device\n` : '');
         if (explicitComment) {
             reply += `• **Comment**: "${explicitComment}"\n`;
         }
@@ -4756,11 +5339,64 @@ Could not reach Cloudflare AI agent (${err.message}). Please check your internet
                `✅ Successfully moved under the **${newCategory.toUpperCase()}** section on your Day Planner and timeline!`;
     }
 
+    function isPlanningIntent(text) {
+        if (!text) return false;
+        const q = String(text).toLowerCase();
+        return /\b(?:plan\s+(?:my\s+|our\s+|the\s+|a\s+)?(?:whole\s+|entire\s+|full\s+)?(?:day|tomorrow|today|week|schedule|routine)|replan\b|rearrange\s+my\s+day|organize\s+my\s+day|help\s+me\s+plan|let'?s\s+plan|build\s+(?:my|a)\s+(?:day\s+)?(?:schedule|plan|routine)|make\s+(?:my|a)\s+(?:full\s+)?(?:day\s+)?(?:schedule|plan|timetable))\b/i.test(q);
+    }
+
+    function isCancelPlanIntent(text) {
+        if (!text) return false;
+        return /\b(?:cancel\s+(?:the\s+)?plan|discard\s+(?:the\s+)?plan|stop\s+planning|done\s+planning|exit\s+planning)\b/i.test(String(text));
+    }
+
     function findBestMatch(userQuery, mode, customHistory) {
         mode = mode || (typeof localStorage !== 'undefined' ? (localStorage.getItem('producto_coach_query_mode') || 'auto') : 'auto');
+
+        // -1. Direct API key paste handler (works in every mode, never stores raw key in chat memory!)
+        const apiKeyReply = checkAndHandleApiKeyInput(userQuery);
+        if (apiKeyReply) {
+            return apiKeyReply;
+        }
+
         recordUserPromptInMemory(userQuery);
         const liveData = extractLiveMetrics();
         const memoryContext = analyzeRecentMemory(customHistory);
+
+        // -0.5 Exit/discard active planning discussion cleanly
+        if (getActivePlanDiscussionState() && isCancelPlanIntent(userQuery)) {
+            clearPlanDiscussionState();
+            const msg = '🗑️ Discarded the pending draft plan. Your existing Day Planner schedule is untouched! Say **"Plan my day"** anytime to start fresh.';
+            recordBotReplyInMemory(msg);
+            return msg;
+        }
+
+        // -0.2 Interactive Full-Day Planning Discussion Mode (Gemini-powered)
+        const wantsPlanning = isPlanningIntent(userQuery);
+        const inPlanDiscussion = getActivePlanDiscussionState();
+        if (mode !== 'app' && (wantsPlanning || inPlanDiscussion)) {
+            const isOnline = (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') ? navigator.onLine : true;
+            const hasGeminiKey = !!getGeminiApiKey();
+            if (wantsPlanning && !inPlanDiscussion) {
+                setActivePlanDiscussionState(true);
+            }
+            if (!isOnline) {
+                const offlineMsg = `### 🌐 Internet Required for Interactive Planning\n\nConnect to Wi-Fi or mobile data so I can discuss and build your full day with **Google Gemini**.\n\n*You can still add single tasks offline right now, like: "Schedule Physics at 4 PM for 2 hours"!*`;
+                recordBotReplyInMemory(offlineMsg);
+                return offlineMsg;
+            }
+            if (!hasGeminiKey && wantsPlanning) {
+                const guideMsg = `### 🔑 Connect Your Gemini API Key to Plan With Me\n\nTo have a full **back-and-forth voice/chat planning discussion** and auto-build your entire Day Planner + alarms, paste your free Google Gemini API key right here in chat — or tap **Settings ⚙️** to save it.\n\n*Example: paste a key starting with \`AIza...\`*\n\nOr I can still schedule individual tasks offline like *"Schedule Physics at 4 PM for 2 hours"*!`;
+                setActivePlanDiscussionState(false);
+                recordBotReplyInMemory(guideMsg);
+                return guideMsg;
+            }
+            if (hasGeminiKey) {
+                const p = dispatchCloudAI(userQuery, liveData, customHistory);
+                p.then(r => recordBotReplyInMemory(r)).catch(() => {});
+                return p;
+            }
+        }
 
         // 0. Check Category Change Action (e.g. "schedule it under skills", "move under skills")
         const catChangeReply = parseAndExecuteCategoryChangeAction(userQuery, memoryContext);
@@ -4928,11 +5564,13 @@ Could not reach Cloudflare AI agent (${err.message}). Please check your internet
         const isOnline = (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') ? navigator.onLine : true;
         if (!isOnline) {
             return `### 🌐 Internet Required for Open-Ended Query\n\n` +
-                   `This is a custom question that requires our **Cloud AI Agent (Meta Llama)** to provide an accurate, nuanced answer.\n\n` +
+                   `This is a custom question that requires **Google Gemini** to provide an accurate, nuanced answer.\n\n` +
                    `⚠️ Please turn on your Wi-Fi or mobile data, or ask about your app score, schedule, or diet which run 100% offline!`;
         }
 
-        return dispatchCloudAI(userQuery, liveData);
+        const p = dispatchCloudAI(userQuery, liveData, customHistory);
+        p.then(r => recordBotReplyInMemory(r)).catch(() => {});
+        return p;
     }
 
     // Public API
@@ -4944,9 +5582,20 @@ Could not reach Cloudflare AI agent (${err.message}). Please check your internet
         findBestMatch,
         getCloudflareUrl,
         getGeminiApiKey,
+        getGeminiModel,
         setCloudConfig,
+        testGeminiKey,
         dispatchCloudAI,
         checkAndHandleBiometricUpdate,
+        getPendingPlan,
+        clearPendingPlan,
+        applyPlanToDayPlanner,
+        clearPlanDiscussionState,
+        getActivePlanDiscussionState,
+        getTasksForDate,
+        getTodayDateKey,
+        getTomorrowDateKey,
+        isPlanningIntent,
         getAllTopics: () => KNOWLEDGE_BASE.map(k => ({ id: k.id, category: k.category, title: k.title })),
         getKnowledgeBase: () => KNOWLEDGE_BASE
     };

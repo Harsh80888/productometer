@@ -491,6 +491,42 @@ const NativeBridge = {
             }
         } catch (e) {}
         return true;
+    },
+
+    // --- 🎙️ NATIVE TWO-WAY VOICE (SPEECH RECOGNIZER + TEXT-TO-SPEECH) ---
+    startVoiceListening: () => {
+        try {
+            if (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge.startVoiceListening) {
+                return !!window.AndroidBridge.startVoiceListening();
+            }
+        } catch (e) {}
+        return false;
+    },
+
+    stopVoiceListening: () => {
+        try {
+            if (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge.stopVoiceListening) {
+                window.AndroidBridge.stopVoiceListening();
+            }
+        } catch (e) {}
+    },
+
+    speakText: (text) => {
+        try {
+            if (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge.speakText) {
+                window.AndroidBridge.speakText(String(text || ''));
+                return true;
+            }
+        } catch (e) {}
+        return false;
+    },
+
+    stopSpeaking: () => {
+        try {
+            if (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge.stopSpeaking) {
+                window.AndroidBridge.stopSpeaking();
+            }
+        } catch (e) {}
     }
 };
 

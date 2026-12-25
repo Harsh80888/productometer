@@ -82,6 +82,7 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
         configureWebView();
 
         webAppInterface = new WebAppInterface(this);
+        webAppInterface.attachWebView(webView);
         webView.addJavascriptInterface(webAppInterface, "AndroidBridge");
 
         handleIntentTarget(getIntent());
@@ -352,11 +353,15 @@ public class MainActivity extends AppCompatActivity implements SensorEventListen
     @Override
     protected void onPause() {
         super.onPause();
+        if (webAppInterface != null) webAppInterface.stopSpeaking();
         if (webView != null) webView.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        if (webAppInterface != null) {
+            webAppInterface.cleanupVoice();
+        }
         if (sensorManager != null) {
             sensorManager.unregisterListener(this);
         }

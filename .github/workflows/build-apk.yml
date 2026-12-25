@@ -66,30 +66,32 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cat << 'EOF' > release_notes.md
-          ### 📱 Productometer Android Release v1.3.2 - Hardened Banking Isolation & Session Alarms
+          ### 📱 Productometer Android Release v1.4.0 - Talkable Gemini AI Day Planner
 
-          Hardened Accessibility Architecture for Banking / UPI App Security and Fixed Day Planner / Academics Session Alarms.
+          Upgrade Producto AI into a Google Gemini-powered, voice-enabled, discussion-based Day Planner with live Android alarm & focus integration.
 
-          #### 🚀 Highlights in v1.3.2:
-          - **🛡️ Banking & Payment App Safety (Hardened Accessibility Config):**
-            - **Removed Gesture Injection Capability**: Completely eliminated `canPerformGestures="true"` from the accessibility service configuration. Banking security engines (Google Pay, PhonePe, Paytm, BHIM, etc.) no longer flag Productometer as an ATS / Auto-Clicker trojan.
-            - **Strict Package Isolation**: Defined explicit `android:packageNames` in the accessibility configuration XML targeting only YouTube, social media, video streaming, and web browsers.
-            - **Dynamic Banking App Shield**: At runtime, `ShortsReelsBlockerService` immediately ignores and filters out any package matching banking, UPI, or financial keywords (`paytm`, `phonepe`, `paisa`, `bhim`, `upi`, `sbi`, `hdfc`, etc.).
-            - **Interactive Windows Flag Removed**: Removed `flagRetrieveInteractiveWindows` and `flagIncludeNotImportantViews` to prevent banking apps from detecting window surveillance.
-          - **⏰ Study & Planner Session Alarms Fixed:**
-            - **Bridge Parity**: Resolved method naming mismatch by exposing both `scheduleAlarm`/`scheduleTaskAlarm` and `cancelAlarm`/`cancelTaskAlarm` in `WebAppInterface.java` and `native-bridge.js`.
-            - **Correct Date Key Calculation**: Fixed Day Planner's date parsing to schedule alarms against the selected planning date (`currentSelectedDateKey`) instead of strictly assuming today.
-            - **Android 12+ (API 31+) Compatibility**: Added graceful fallback to `setAndAllowWhileIdle` when exact alarm permissions are restricted, preventing silent `SecurityException` drops.
-            - **Full-Screen Alarm Notification**: Configured session alarms with `setFullScreenIntent(true)`, heads-up alert, loud alarm siren, and a dedicated "✅ START SESSION" / "DISMISS" action buttons.
-            - **Automatic Startup Alarm Sync**: Day Planner and Academics Monitoring automatically sync all upcoming sessions to Android OS `AlarmManager` upon page load.
-            - **Session Completion Chime**: `FocusService` now plays an audible chime and posts a celebratory heads-up notification upon focus timer completion.
-          - **🚶‍♂️ Dual-Sensor Walking & Conscious Typing Verification Preserved:**
-            - 50-step wakeup tracker and conscious typing challenges remain fully operational.
+          #### 🚀 Highlights in v1.4.0:
+          - **✨ Google Gemini API Integration (Primary AI Brain):**
+            - Connect your own Gemini API key via **Settings ⚙️** (password-masked with Show/Hide & **Test Key** button) or paste any `AIza...` key directly into chat.
+            - Supports `gemini-2.5-flash` (default), `gemini-flash-latest`, and `gemini-2.5-pro`, with automatic model fallback and Cloudflare Workers AI kept as an optional fallback.
+            - Custom food macro estimation now also uses Gemini when a key is configured.
+          - **🗓️ Discussion-First Full-Day Planning:**
+            - Producto AI reads your current time, bedtime/wake schedule, live score, biometrics, today's & tomorrow's real Day Planner tasks, and pending draft plan.
+            - Asks clarifying questions first, negotiates tweaks back-and-forth, and renders an interactive **Draft Plan Card** with **Apply + Alarms**, **Save Only**, and **Discard** buttons.
+            - Supports structured actions: `propose_plan`, `apply_plan`, `add_task`, `delete_task`, `clear_day`, `start_focus`, `set_bedtime`, and `set_wakeup_alarm`.
+          - **🎙️ Native Android Two-Way Voice (STT + TTS):**
+            - Added native `SpeechRecognizer` and `TextToSpeech` in `WebAppInterface.java` so you can talk hands-free and hear spoken replies inside the APK (with a header mute/unmute toggle).
+          - **🧹 Single Source of Truth & Storage Fix:**
+            - Removed the duplicate `ProductoBrain` copy embedded in `coach-ui.js`.
+            - Fixed `extractLiveMetrics` to read the real date-aware Day Planner keys (`productometer_planner_tasks_YYYY-MM-DD` and `productometer_chrono_planner_list`).
+            - Fixed multi-turn chat history (`content` field) and increased memory retention to 16 turns for smoother planning discussions.
+          - **🛡️ Banking Isolation & Alarm Fixes Preserved:**
+            - Includes all v1.3.2 accessibility hardening and session alarm reliability improvements.
 
           #### 📦 Direct Download:
           - Click **Productometer.apk** under Assets below to download and install.
           EOF
-          gh release create v1.3.2 dist/Productometer.apk \
-            --title "Productometer v1.3.2 - Android Release APK" \
+          gh release create v1.4.0 dist/Productometer.apk \
+            --title "Productometer v1.4.0 - Android Release APK" \
             --notes-file release_notes.md || \
-          gh release upload v1.3.2 dist/Productometer.apk --clobber
+          gh release upload v1.4.0 dist/Productometer.apk --clobber
