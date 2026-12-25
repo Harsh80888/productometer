@@ -29,6 +29,8 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -1519,9 +1521,51 @@ public class WebAppInterface {
         });
     }
 
+    private void dispatchTtsDone() {
+        mainHandler.post(() -> {
+            if (attachedWebView == null) return;
+            try {
+                attachedWebView.evaluateJavascript(
+                        "if(window.__onProductoTtsDone){window.__onProductoTtsDone();}",
+                        null
+                );
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private void pickBestMaleVoice(TextToSpeech tts) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && tts.getVoices() != null) {
+                Voice preferred = null;
+                for (Voice v : tts.getVoices()) {
+                    if (v == null || v.getLocale() == null) continue;
+                    String lang = v.getLocale().getLanguage();
+                    if (!"en".equalsIgnoreCase(lang)) continue;
+                    String name = v.getName() != null ? v.getName().toLowerCase() : "";
+                    boolean looksMale = name.contains("male") || name.contains("-iom-") || name.contains("-iob-")
+                            || name.contains("-tpd-") || name.contains("-sfg-") || name.contains("-rjs-")
+                            || name.contains("en-us-x-iol") || name.contains("en-in-x-ene")
+                            || name.contains("en-gb-x-rjs") || name.contains("#male");
+                    if (looksMale && !v.isNetworkConnectionRequired()) {
+                        preferred = v;
+                        break;
+                    } else if (looksMale && preferred == null) {
+                        preferred = v;
+                    }
+                }
+                if (preferred != null) {
+                    tts.setVoice(preferred);
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
     @JavascriptInterface
     public void speakText(final String text) {
-        if (text == null || text.trim().isEmpty()) return;
+        if (text == null || text.trim().isEmpty()) {
+            dispatchTtsDone();
+            return;
+        }
         mainHandler.post(() -> {
             try {
                 if (textToSpeech == null) {
@@ -1531,13 +1575,22 @@ public class WebAppInterface {
                             ttsReady = true;
                             try {
                                 textToSpeech.setLanguage(Locale.US);
-                                textToSpeech.setSpeechRate(1.02f);
+                                pickBestMaleVoice(textToSpeech);
+                                textToSpeech.setPitch(0.88f);
+                                textToSpeech.setSpeechRate(1.0f);
+                                textToSpeech.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                                    @Override public void onStart(String utteranceId) {}
+                                    @Override public void onDone(String utteranceId) { dispatchTtsDone(); }
+                                    @Override public void onError(String utteranceId) { dispatchTtsDone(); }
+                                });
                             } catch (Exception ignored) {}
                             if (pendingTtsText != null) {
                                 String toSpeak = pendingTtsText;
                                 pendingTtsText = null;
                                 textToSpeech.speak(toSpeak, TextToSpeech.QUEUE_FLUSH, null, "producto_tts");
                             }
+                        } else {
+                            dispatchTtsDone();
                         }
                     });
                 } else if (ttsReady) {
@@ -1545,7 +1598,9 @@ public class WebAppInterface {
                 } else {
                     pendingTtsText = text;
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                dispatchTtsDone();
+            }
         });
     }
 

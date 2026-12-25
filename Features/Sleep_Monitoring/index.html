@@ -279,15 +279,23 @@
         </div>
     </main>
 
-    <!-- Sticky Bottom Navigation Bar Layout -->
-    <nav class="portal-bottom-nav">
-        <a href="../../index.html" class="bottom-nav-btn">
-            <i class="fa-solid fa-house"></i>
-            <span>Home</span>
+    <!-- Consistent 5-Tab Bottom Navigation -->
+    <nav class="portal-bottom-nav" style="display:grid; grid-template-columns:repeat(5,1fr);">
+        <a href="../../index.html?view=ai" class="bottom-nav-btn">
+            <i class="fa-solid fa-brain"></i>
+            <span>AI</span>
         </a>
-        <a href="../index.html" class="bottom-nav-btn active">
-            <i class="fa-solid fa-cubes"></i>
-            <span>Features</span>
+        <a href="../../index.html?view=tiles" class="bottom-nav-btn">
+            <i class="fa-solid fa-table-cells-large"></i>
+            <span>Tiles</span>
+        </a>
+        <a href="../Day Planner/planner-index.html" class="bottom-nav-btn">
+            <i class="fa-solid fa-calendar-check"></i>
+            <span>Planner</span>
+        </a>
+        <a href="../Health_Tracker/index.html" class="bottom-nav-btn">
+            <i class="fa-solid fa-heart-pulse"></i>
+            <span>Health</span>
         </a>
         <a href="../../Me/index.html" class="bottom-nav-btn">
             <i class="fa-solid fa-user-astronaut"></i>

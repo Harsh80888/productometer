@@ -109,18 +109,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            if (folderIdentifier === "Academics_Monitoring") {
-                window.location.href = "./Academics_Monitoring/index.html";
-                return;
-            }
-
             if (folderIdentifier === "Health_Tracker") {
                 window.location.href = "./Health_Tracker/index.html";
-                return;
-            }
-
-            if (folderIdentifier === "Screen_Management" || folderIdentifier === "Screen Management") {
-                window.location.href = "./Screen_Management/index.html";
                 return;
             }
 

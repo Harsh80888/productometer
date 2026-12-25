@@ -66,37 +66,36 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cat << 'EOF' > release_notes.md
-          ### 📱 Productometer v2.0.0 — Producto AI-First + Bento Tiles Menu (Safe Build)
+          ### 📱 Productometer v2.1.0 — Real Male Voice, Live Conversation & Audit Fixes
 
-          Complete refocus around **Producto AI**, verified execution, weekly goal sync, mandatory daily health, sleep & powernaps, unified dialogs, and a native Home Screen widget — with **all 3 risky special permissions removed** (`Usage Access`, `Accessibility Service`, `Display Over Other Apps`).
+          Upgrade Producto AI with a **real natural male voice (`Charon`)**, **hands-free Live Conversation Mode**, a warmer/more engaging coach tone, and **all 10 audit fixes** verified in live headless Chrome tests.
 
-          #### 🚀 Highlights in v2.0.0:
-          - **🤖 AI-First Launch + Side Button to Bento Tiles Menu:**
-            - App opens straight into full-screen **Producto AI** (talkable Gemini planner + two-way voice).
-            - Persistent **`TILES`** side edge button (and header toggle) opens the sleek **Bento Tiles Menu** for manual planning & dialogs.
-            - Clear **`🔑 Insert / Paste Gemini API Key`** button (plus **`Clear`** & **`Test Key`**) inside Settings and top banner.
-          - **🧹 Cleaner & Safer Architecture:**
-            - Removed the **Score system**, **Academics Monitoring tab**, and **Screen Management tab**.
-            - Removed `PACKAGE_USAGE_STATS`, `BIND_ACCESSIBILITY_SERVICE`, `SYSTEM_ALERT_WINDOW`, and `QUERY_ALL_PACKAGES` from `AndroidManifest.xml` — zero banking app warnings, zero Restricted Settings, zero OEM Accessibility crash loops.
-          - **✅ Verified Execution & Auto-Completion:**
-            - Tasks complete automatically only when planned AND actually executed (Focus timer completion, logged workout/steps, logged meal, or sleep/nap completion).
-            - Manual ticking without proof is firmly resisted — especially for **Health** tasks.
-          - **💪 Mandatory Daily Health Activity + Declared Break Day:**
-            - Requires at least 15m workout/cardio or 3,000 steps daily unless you explicitly declare today a **Break Day** (with reason & consecutive-day awareness in Producto AI).
-          - **🏆 Weekly Goals ↔ Daily Tasks Synchronization (AI-Aware):**
-            - Automatically evaluates every weekly goal (`SYNCED` / `BEHIND` / `UNSCHEDULED`) and feeds it into Producto AI on every turn.
-          - **🎯 Focus Sessions & 🔔 Unified Alarms Dialogs:**
-            - **Focus Sessions Dialog:** view scheduled focus sessions, control live timers, and attach a focus session to any scheduled task.
-            - **Alarms & Reminders Dialog:** view & control every alarm in one list (Smart Wakeup Alarm, Bedtime reminder, Powernap alarms, and all task alarms).
-          - **🌙 Sleep Hours & Powernaps Tile + Dialog:**
-            - Shows today's night sleep + powernaps vs. target, bedtime/wake schedule, and a live 15m/20m/30m powernap timer with alarm.
-          - **🧩 Android Home Screen Widget (`ProductoWidgetProvider`):**
-            - Displays next upcoming task, mandatory health badge, and sleep hours with direct **`Open AI`** and **`Tiles Menu`** buttons (plus default tap preference in Settings).
+          #### 🚀 Highlights in v2.1.0:
+          - **🗣️ Real Male Voice (`Charon` via Gemini TTS + Deep Male Offline Fallback):**
+            - Speaks replies in Google Gemini's natural male voice (`Charon`) using your existing API key (auto-wrapping raw PCM audio cleanly into WAV).
+            - Seamlessly falls back to the best installed deep male English Android TTS voice (`pitch: 0.88`) when offline.
+          - **📞 Hands-Free Live Conversation Mode:**
+            - Tap **`Live`** in Producto AI for a continuous back-and-forth voice chat (`Listening...` → `Thinking...` → `Speaking...` → `Listening...`) powered by native `UtteranceProgressListener` + `SpeechRecognizer`.
+            - Tap the orb anytime to interrupt; say *"bye"* / *"stop"* or tap **End Live Chat** to exit.
+          - **✨ More Engaging Coach UX:**
+            - Punchy, warm, spoken-friendly personality (short natural sentences, one smart follow-up question at a time).
+            - Time-of-day personalized greeting, **`🔊 Listen`** replay button on every reply, and dynamic follow-up suggestion chips.
+          - **🔧 All 10 Test & Audit Fixes:**
+            - Blocked instant focus-timer bypass (`Verify & Finish` now enforces `>= 85%` elapsed).
+            - Enforced verified execution & Health resistance inside `Day Planner` page too.
+            - Cleaned `Me` page (removed dead `Screen_Management` link, Distraction Blocker card, hardcoded `Interceptions: 14`, and old 3 special permissions hub).
+            - Added Android 12+ `canScheduleExactAlarms()` + `setAndAllowWhileIdle` fallback in `AlarmReceiver.java` for Smart Wakeup & Bedtime alarms.
+            - Routed single-turn voice directly into the AI Hub (no duplicate modal).
+            - Refreshed AI Hub key banner & status immediately on Settings save/clear.
+            - Unified consistent 5-tab bottom nav (`AI | Tiles | Planner | Health | Me`) across `index.html`, `Features`, `Sleep_Monitoring`, and `Me`.
+            - Sleep Hours now honestly shows `-- / 8h` until night sleep is logged/confirmed.
+            - Added **custom powernap minutes** input (5–120m) in the Sleep & Powernaps dialog.
+            - Removed dead `Academics_Monitoring` / `Screen_Management` routes from `Features/scripts.js`.
 
           #### 📦 Direct Download:
           - Click **Productometer.apk** under Assets below to download and install.
           EOF
-          gh release create v2.0.0 dist/Productometer.apk \
-            --title "Productometer v2.0.0 - Producto AI-First Release APK" \
+          gh release create v2.1.0 dist/Productometer.apk \
+            --title "Productometer v2.1.0 - Real Male Voice & Live Conversation" \
             --notes-file release_notes.md || \
-          gh release upload v2.0.0 dist/Productometer.apk --clobber
+          gh release upload v2.1.0 dist/Productometer.apk --clobber

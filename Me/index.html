@@ -3,384 +3,115 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Productometer - Me</title>
-    <!-- Google Fonts Framework Links -->
+    <title>Productometer — Me</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <!-- FontAwesome Icons Framework Asset -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
     <link rel="stylesheet" href="../style.css">
-    <link rel="stylesheet" href="./me-style.css">
+    <link rel="stylesheet" href="../Home/home-style.css">
     <link rel="stylesheet" href="../Features/AI_Coach/coach-style.css">
 </head>
 <body class="cyberpunk-portal-body">
 
-    <!-- Top Fixed Status Ribbon HUD Header (No Diamonds) -->
     <header class="portal-top-hud">
         <div class="nav-branding-title">Productometer</div>
-        <button id="themeToggleBtn" class="theme-toggle-btn" aria-label="Toggle Light/Dark Mode" title="Toggle Light/Dark Theme">
+        <button id="themeToggleBtn" class="theme-toggle-btn" aria-label="Toggle Light/Dark Mode">
             <i class="fa-solid fa-sun" id="themeToggleIcon"></i>
             <span id="themeToggleLabel">Light</span>
         </button>
-        <div class="nav-diamond-hud" style="display: none !important;">💎 <span id="globalDiamondWallet">0</span></div>
     </header>
 
-    <!-- Main Content Workspace Area Frame -->
-    <main class="portal-main-content">
-        <div class="me-screen-container">
+    <main style="width:94%; max-width:460px; margin:10px auto 20px; display:flex; flex-direction:column; gap:12px;">
 
-            <!-- ========================================================
-                 VIEW 1: ME HUB & CONTROLS LANDING (DEFAULT VIEW)
-                 ======================================================== -->
-            <div id="meHubView" style="display: flex; flex-direction: column; gap: 18px;">
-                
-                <!-- Agent Profile Card -->
-                <section class="me-card me-user-card">
-                    <div class="me-user-info">
-                        <div class="user-avatar-hex">
-                            <i class="fa-solid fa-user-astronaut"></i>
-                        </div>
-                        <div class="user-text-meta">
-                            <span class="user-name">Discipline Operative</span>
-                            <span class="user-rank"><i class="fa-solid fa-bolt"></i> Focus &amp; Defense Hub</span>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- DEDICATED LAUNCHER: THE DISTRACTION BLOCKER BUTTON -->
-                <div class="me-action-cards-grid">
-                    <button class="btn-open-blocker" id="btnOpenBlocker">
-                        <div class="action-card-content">
-                            <div class="action-card-icon">
-                                <i class="fa-solid fa-shield-virus"></i>
-                            </div>
-                            <div class="action-card-text">
-                                <div class="action-card-title">The Distraction Blocker</div>
-                                <div class="action-card-desc">Guard focus sessions · Block shorts, reels &amp; distracting apps</div>
-                                <span class="action-card-badge badge-active-shield" id="hubGuardianBadge">
-                                    <i class="fa-solid fa-shield-halved"></i> Schedule Aware
-                                </span>
-                            </div>
-                        </div>
-                        <i class="fa-solid fa-chevron-right action-card-arrow"></i>
-                    </button>
-
-                    <!-- SCREEN TIME SHORTCUT -->
-                    <a href="../Features/Screen_Management/index.html" class="btn-open-screentime">
-                        <div class="action-card-content">
-                            <div class="action-card-icon icon-screentime">
-                                <i class="fa-solid fa-chart-pie"></i>
-                            </div>
-                            <div class="action-card-text">
-                                <div class="action-card-title">Screen Time Manager</div>
-                                <div class="action-card-desc">Digital Wellbeing, app usage &amp; productivity ratio</div>
-                            </div>
-                        </div>
-                        <i class="fa-solid fa-arrow-up-right-from-square action-card-arrow" style="color: #ff1744;"></i>
-                    </a>
-                </div>
-
-                <!-- FOCUS & DISCIPLINE STATS SUMMARY -->
-                <section class="me-card">
-                    <div class="me-card-header">
-                        <div class="me-title">
-                            <i class="fa-solid fa-chart-simple"></i> Daily Defense Overview
-                        </div>
-                    </div>
-                    <div class="stats-summary-grid">
-                        <div class="stat-box">
-                            <span class="stat-box-label"><i class="fa-solid fa-shield-halved" style="color: #ff3366;"></i> Interceptions</span>
-                            <span class="stat-box-val" id="hubInterceptionsCount" style="color: #ff3366;">14</span>
-                        </div>
-                        <div class="stat-box">
-                            <span class="stat-box-label"><i class="fa-solid fa-fire" style="color: #ffb300;"></i> Study Streak</span>
-                            <span class="stat-box-val" style="color: #ffb300;">Active</span>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- SYSTEM ACCESS & RESTRICTED SETTINGS UNLOCK HUB -->
-                <section class="me-card permissions-hub-card">
-                    <div class="me-card-header">
-                        <div class="me-title">
-                            <i class="fa-solid fa-key" style="color: #00e5ff;"></i> System Access &amp; Permissions
-                        </div>
-                    </div>
-
-                    <!-- Android 13/14 Restricted Settings Guide Banner -->
-                    <div class="restricted-settings-banner">
-                        <div class="restricted-header">
-                            <i class="fa-solid fa-triangle-exclamation" style="color: #ffd166;"></i>
-                            <span>Seeing <strong>"Restricted setting"</strong> on your phone?</span>
-                        </div>
-                        <p class="restricted-desc">
-                            Android 13+ restricts Accessibility for downloaded APKs. Tap the button below to open App Info, then tap the <strong>3 vertical dots (⋮) in the top-right corner</strong> and select <strong>"Allow restricted settings"</strong>.
-                        </p>
-                        <button type="button" class="btn-unlock-app-info" id="btnUnlockRestrictedSettings">
-                            <i class="fa-solid fa-unlock-keyhole"></i> Unlock Restricted Settings (App Info)
-                        </button>
-                    </div>
-
-                    <!-- Live Permission Status Toggles -->
-                    <div class="permissions-checklist">
-                        <!-- 1. Accessibility Service -->
-                        <div class="perm-row">
-                            <div class="perm-meta">
-                                <span class="perm-title">Accessibility (Doomscroll Guardian)</span>
-                                <span class="perm-desc">Closes 2nd Reel and returns to previous screen</span>
-                            </div>
-                            <button type="button" class="btn-perm-status" id="btnPermAccessibility">
-                                <i class="fa-solid fa-gear"></i> Enable
-                            </button>
-                        </div>
-
-                        <!-- 2. Usage Access -->
-                        <div class="perm-row">
-                            <div class="perm-meta">
-                                <span class="perm-title">Usage Access (Screen Time)</span>
-                                <span class="perm-desc">Monitors real app usage &amp; digital wellbeing</span>
-                            </div>
-                            <button type="button" class="btn-perm-status" id="btnPermUsage">
-                                <i class="fa-solid fa-gear"></i> Enable
-                            </button>
-                        </div>
-
-                        <!-- 3. Overlay Permission -->
-                        <div class="perm-row">
-                            <div class="perm-meta">
-                                <span class="perm-title">Display Over Apps (Overlay)</span>
-                                <span class="perm-desc">Displays 5-second countdown popup on 2nd Reel</span>
-                            </div>
-                            <button type="button" class="btn-perm-status" id="btnPermOverlay">
-                                <i class="fa-solid fa-gear"></i> Enable
-                            </button>
-                        </div>
-                    </div>
-                </section>
+        <!-- Profile & AI Key Card -->
+        <section class="bento-tile accent-cyan" style="cursor:default;">
+            <div class="bento-tile-hdr">
+                <span class="bento-tile-title"><i class="fa-solid fa-brain" style="color:#00e5ff;"></i> Producto AI Setup</span>
+                <span id="meGeminiBadge" class="sync-badge unscheduled">Key Needed</span>
             </div>
-
-            <!-- ========================================================
-                 VIEW 2: THE DISTRACTION BLOCKER (REVEALED BEHIND BUTTON)
-                 ======================================================== -->
-            <div id="distractionBlockerView">
-
-                <!-- Top Return Bar -->
-                <div class="blocker-top-bar">
-                    <button class="btn-back-to-me" id="btnBackToMe">
-                        <i class="fa-solid fa-arrow-left"></i> Me Profile
-                    </button>
-                    <span class="blocker-header-chip">
-                        <i class="fa-solid fa-shield-virus"></i> The Distraction Blocker
-                    </span>
-                </div>
-
-                <!-- MASTER ON/OFF SWITCH FOR THE DISTRACTION BLOCKER -->
-                <div class="me-card" style="border: 1.5px solid #00e5ff; background: rgba(0, 229, 255, 0.06); margin-bottom: 14px; padding: 16px 20px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 14px;">
-                        <div>
-                            <div style="font-size: 1.05rem; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 8px;">
-                                <i class="fa-solid fa-shield-halved" style="color: #00e5ff;"></i> The Distraction Blocker
-                            </div>
-                            <div id="masterBlockerSubtitle" style="font-size: 0.74rem; color: #94a3b8; margin-top: 3px; line-height: 1.35;">
-                                Auto-active during study sessions · Toggle ON to block distractions 24/7
-                            </div>
-                        </div>
-                        <label class="cyber-switch" style="transform: scale(1.15);">
-                            <input type="checkbox" id="masterBlockerToggle">
-                            <span class="switch-slider"></span>
-                        </label>
-                    </div>
-                </div>
-
-                <!-- Live Schedule Guardian Banner (Real-time Day Planner Link) -->
-                <div class="schedule-guardian-banner">
-                    <div class="guardian-status-pill status-standby" id="guardianStatusPill">
-                        <i class="fa-solid fa-bolt"></i> STANDBY · SCHEDULE AWARE
-                    </div>
-                    <div class="guardian-task-detail" id="guardianTaskDetail">
-                        <i class="fa-regular fa-clock"></i> Checking today's Day Planner schedule...
-                    </div>
-                </div>
-
-                <!-- 2-Way Protection Switcher (Strictly Academics and Health - NO Free Time Tab) -->
-                <div class="protection-mode-switcher">
-                    <button class="mode-tab-btn active mode-academics" id="modeTabAcademics">
-                        <i class="fa-solid fa-graduation-cap"></i> Academics Session
-                    </button>
-                    <button class="mode-tab-btn mode-health" id="modeTabHealth">
-                        <i class="fa-solid fa-heart-pulse"></i> Health &amp; Workout
-                    </button>
-                </div>
-
-                <!-- SECTION: WHICH APPS WILL RUN DURING SESSIONS -->
-                <section class="me-card session-app-rules-card">
-                    <div class="me-card-header">
-                        <div class="me-title">
-                            <i class="fa-solid fa-mobile-screen-button"></i> Apps Running in Session
-                        </div>
-                    </div>
-
-                    <!-- Enforcement Mode: Whitelist vs Blacklist -->
-                    <div class="enforcement-type-selector">
-                        <div class="enforcement-label-group">
-                            <span class="enforcement-title">Session Enforcement Strategy</span>
-                            <span class="enforcement-sub" id="enforcementSub">Only allowed apps can run during session. All others are blocked.</span>
-                        </div>
-                        <button class="rule-type-toggle-btn" id="btnToggleRuleType">Strict Whitelist</button>
-                    </div>
-
-                    <!-- App Search & Custom Add Row -->
-                    <div class="app-search-and-presets">
-                        <input type="text" class="app-search-input" id="appSearchInput" placeholder="Filter apps (e.g. YouTube, Chrome)...">
-                        <button class="btn-add-rule-app" id="btnAddRuleApp">
-                            <i class="fa-solid fa-plus"></i> Add App
-                        </button>
-                    </div>
-
-                    <!-- Session Apps List with Run/Block Toggles -->
-                    <div class="session-apps-list" id="sessionAppsList">
-                        <!-- Populated dynamically by scripts.js -->
-                    </div>
-                </section>
-
-                <!-- SECTION: CONTENT-LEVEL DEFENSES -->
-                <section class="me-card content-defenses-card">
-                    <div class="me-card-header">
-                        <div class="me-title">
-                            <i class="fa-solid fa-filter-circle-xmark"></i> Content Restrictions
-                        </div>
-                    </div>
-
-                    <!-- Smart Grace Rule Explainer Banner -->
-                    <div class="guardian-schedule-summary" style="margin-bottom: 12px; border-left: 3px solid #00e5ff; background: rgba(0, 229, 255, 0.05);">
-                        <div style="font-size: 0.78rem; font-weight: 800; color: #00e5ff; margin-bottom: 3px;">
-                            <i class="fa-solid fa-shield-halved"></i> 1-Reel Grace Rule Active
-                        </div>
-                        <div style="font-size: 0.72rem; color: #94a3b8; line-height: 1.4;">
-                            The 1st Reel or Short is allowed. When scrolling to the 2nd Reel, a 5-second countdown popup appears and returns back once to the page from where you were distracted.
-                        </div>
-                    </div>
-
-                    <!-- Native Accessibility Service Status Box -->
-                    <div id="accessibilityStatusBox" style="margin-bottom: 14px;">
-                        <!-- Injected dynamically by scripts.js -->
-                    </div>
-
-                    <!-- Switch 1: YouTube Shorts Only -->
-                    <div class="content-toggle-row">
-                        <div class="content-info">
-                            <div class="content-icon icon-shorts">
-                                <i class="fa-brands fa-youtube"></i>
-                            </div>
-                            <div class="content-text">
-                                <span class="content-title">Block YouTube Shorts</span>
-                                <span class="content-desc">Allows 1st Short. On 2nd Short, displays 5s countdown popup and returns back to lectures or search.</span>
-                            </div>
-                        </div>
-                        <label class="cyber-switch">
-                            <input type="checkbox" id="toggleShorts" checked>
-                            <span class="switch-slider"></span>
-                        </label>
-                    </div>
-
-                    <!-- YouTube Guard Mode Sub-Card -->
-                    <div class="yt-me-mode-box">
-                        <div class="yt-me-mode-header">
-                            <span class="yt-me-mode-label">
-                                <i class="fa-brands fa-youtube" style="color: #ff334b;"></i> YouTube Guard Mode
-                            </span>
-                            <div class="yt-mode-toggle-group">
-                                <button type="button" class="yt-mode-btn" id="meYtLectureBtn" data-mode="lecture_only">
-                                    <i class="fa-solid fa-graduation-cap"></i> Lecture Only ('Class')
-                                </button>
-                                <button type="button" class="yt-mode-btn" id="meYtShortsBtn" data-mode="block_shorts">
-                                    <i class="fa-solid fa-shield-halved"></i> Block Shorts
-                                </button>
-                            </div>
-                        </div>
-                        <div class="yt-me-mode-desc" id="meYtModeDesc">
-                            🛡️ <strong>Block Shorts:</strong> YouTube Shorts are blocked immediately. Regular videos are accessible.
-                        </div>
-                    </div>
-
-                    <!-- Switch 2: Instagram Reels -->
-                    <div class="content-toggle-row">
-                        <div class="content-info">
-                            <div class="content-icon icon-reels">
-                                <i class="fa-brands fa-instagram"></i>
-                            </div>
-                            <div class="content-text">
-                                <span class="content-title">Block Instagram Reels</span>
-                                <span class="content-desc">Allows 1st Reel. On 2nd Reel, displays 5s countdown popup and returns back to DMs or feed.</span>
-                            </div>
-                        </div>
-                        <label class="cyber-switch">
-                            <input type="checkbox" id="toggleReels" checked>
-                            <span class="switch-slider"></span>
-                        </label>
-                    </div>
-
-                    <!-- Switch 3: Mobile Games -->
-                    <div class="content-toggle-row">
-                        <div class="content-info">
-                            <div class="content-icon icon-games">
-                                <i class="fa-solid fa-gamepad"></i>
-                            </div>
-                            <div class="content-text">
-                                <span class="content-title">Block Mobile Games &amp; Arcades</span>
-                                <span class="content-desc">Locks mobile gaming packages during active discipline hours.</span>
-                            </div>
-                        </div>
-                        <label class="cyber-switch">
-                            <input type="checkbox" id="toggleGames" checked>
-                            <span class="switch-slider"></span>
-                        </label>
-                    </div>
-
-                    <!-- Switch 4: Browser Web Shield -->
-                    <div class="content-toggle-row">
-                        <div class="content-info">
-                            <div class="content-icon icon-web">
-                                <i class="fa-solid fa-globe"></i>
-                            </div>
-                            <div class="content-text">
-                                <span class="content-title">Browser Web Distraction Shield</span>
-                                <span class="content-desc">Warns or intercepts entertainment websites during active sessions.</span>
-                            </div>
-                        </div>
-                        <label class="cyber-switch">
-                            <input type="checkbox" id="toggleWeb" checked>
-                            <span class="switch-slider"></span>
-                        </label>
-                    </div>
-
-                    <!-- Footer Stats & Test Shield Trigger -->
-                    <div class="guardian-footer-row">
-                        <div class="interceptions-badge">
-                            <i class="fa-solid fa-shield-halved"></i> Blocked Today: <span class="interceptions-count" id="interceptionsCount">14</span>
-                        </div>
-                        <button class="btn-test-shield" id="btnTestShield">
-                            <i class="fa-solid fa-play"></i> Test Distraction Shield
-                        </button>
-                    </div>
-                </section>
-
+            <p class="bento-sub" style="margin:0 0 10px;">
+                Natural male voice (<strong>Charon</strong>), hands-free Live Conversation, and full-day planning powered by your Google Gemini API key.
+            </p>
+            <div style="display:flex; gap:8px;">
+                <button type="button" class="v2-btn primary" style="flex:1;" onclick="if(window.ProductoUI&&window.ProductoUI.openApiKeySetup)window.ProductoUI.openApiKeySetup();">
+                    <i class="fa-solid fa-key"></i> Insert Gemini API Key
+                </button>
+                <button type="button" class="v2-btn" onclick="if(window.ProductoUI&&window.ProductoUI.openLive)window.ProductoUI.openLive();">
+                    <i class="fa-solid fa-microphone"></i> Live
+                </button>
             </div>
+        </section>
 
-        </div>
+        <!-- Home Screen Widget Preference -->
+        <section class="bento-tile accent-purple" style="cursor:default;">
+            <div class="bento-tile-hdr">
+                <span class="bento-tile-title"><i class="fa-solid fa-table-cells-large" style="color:#c084fc;"></i> Home Screen Widget</span>
+            </div>
+            <div class="v2-field" style="margin-bottom:0;">
+                <label>When tapping the widget body, open:</label>
+                <select id="meWidgetTarget" class="v2-select">
+                    <option value="ai">Producto AI (Default)</option>
+                    <option value="tiles">Bento Tiles Menu</option>
+                </select>
+            </div>
+        </section>
+
+        <!-- Quick Shortcuts -->
+        <section class="bento-tile" style="cursor:default;">
+            <div class="bento-tile-hdr">
+                <span class="bento-tile-title"><i class="fa-solid fa-compass" style="color:#00e676;"></i> Quick Jump</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                <a href="../index.html?view=tiles" class="v2-btn" style="text-decoration:none; justify-content:space-between;">
+                    <span><i class="fa-solid fa-table-cells-large" style="color:#00e5ff;"></i> Bento Tiles Menu</span>
+                    <i class="fa-solid fa-chevron-right" style="opacity:0.6;"></i>
+                </a>
+                <a href="../Features/Day Planner/planner-index.html" class="v2-btn" style="text-decoration:none; justify-content:space-between;">
+                    <span><i class="fa-solid fa-calendar-check" style="color:#ffb300;"></i> Day Planner</span>
+                    <i class="fa-solid fa-chevron-right" style="opacity:0.6;"></i>
+                </a>
+                <a href="../Features/Health_Tracker/index.html" class="v2-btn" style="text-decoration:none; justify-content:space-between;">
+                    <span><i class="fa-solid fa-heart-pulse" style="color:#00e676;"></i> Health Tracker</span>
+                    <i class="fa-solid fa-chevron-right" style="opacity:0.6;"></i>
+                </a>
+                <a href="../Features/Sleep_Monitoring/index.html" class="v2-btn" style="text-decoration:none; justify-content:space-between;">
+                    <span><i class="fa-solid fa-moon" style="color:#c084fc;"></i> Sleep &amp; Powernaps</span>
+                    <i class="fa-solid fa-chevron-right" style="opacity:0.6;"></i>
+                </a>
+            </div>
+        </section>
+
+        <!-- Clean Safe Build Info (No Special Permissions) -->
+        <section class="bento-tile accent-green" style="cursor:default;">
+            <div class="bento-tile-hdr">
+                <span class="bento-tile-title"><i class="fa-solid fa-shield-halved" style="color:#00e676;"></i> Safe Permissions Build</span>
+                <span class="sync-badge synced">v2.1.0</span>
+            </div>
+            <p class="bento-sub" style="margin:0;">
+                <strong>Zero risky permissions:</strong> Accessibility Service, Usage Access, and Display Over Other Apps have been removed — no payment/banking app warnings.
+            </p>
+        </section>
+
     </main>
 
-    <!-- Bottom Navigation Bar (No Diamonds) -->
-    <nav class="portal-bottom-nav">
-        <a href="../index.html" class="bottom-nav-btn">
-            <i class="fa-solid fa-house"></i>
-            <span>Home</span>
+    <!-- Consistent 5-Tab Bottom Navigation -->
+    <nav class="portal-bottom-nav v2-nav">
+        <a href="../index.html?view=ai" class="bottom-nav-btn">
+            <i class="fa-solid fa-brain"></i>
+            <span>AI</span>
         </a>
-        <a href="../Features/index.html" class="bottom-nav-btn">
-            <i class="fa-solid fa-cubes"></i>
-            <span>Features</span>
+        <a href="../index.html?view=tiles" class="bottom-nav-btn">
+            <i class="fa-solid fa-table-cells-large"></i>
+            <span>Tiles</span>
+        </a>
+        <a href="../Features/Day Planner/planner-index.html" class="bottom-nav-btn">
+            <i class="fa-solid fa-calendar-check"></i>
+            <span>Planner</span>
+        </a>
+        <a href="../Features/Health_Tracker/index.html" class="bottom-nav-btn">
+            <i class="fa-solid fa-heart-pulse"></i>
+            <span>Health</span>
         </a>
         <a href="./index.html" class="bottom-nav-btn active">
             <i class="fa-solid fa-user-astronaut"></i>
@@ -388,51 +119,36 @@
         </a>
     </nav>
 
-    <!-- MODAL: ADD CUSTOM APP / WEBSITE TO SESSION RULES -->
-    <div class="interception-modal-backdrop" id="modalAddRuleApp">
-        <div class="interception-card" style="border-color: #00e5ff; box-shadow: 0 0 35px rgba(0, 229, 255, 0.25);">
-            <div class="interception-title" style="color: #00e5ff; font-size: 1.1rem;">
-                <i class="fa-solid fa-plus"></i> Configure Session App
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
-                <input type="text" class="app-search-input" id="newRuleAppName" placeholder="App Name (e.g. Duolingo, Netflix)...">
-                <input type="text" class="app-search-input" id="newRuleAppPkg" placeholder="Package or Domain (e.g. com.duolingo, netflix.com)...">
-                <select class="app-search-input" id="newRuleAppDefault">
-                    <option value="blocked" selected>Blocked during session</option>
-                    <option value="allowed">Allowed to run during session</option>
-                </select>
-            </div>
-            <div class="interception-action-btns">
-                <button class="btn-interception-primary" id="btnSaveRuleApp">Save App</button>
-                <button class="btn-interception-override" id="btnCancelRuleApp">Cancel</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- DISTRACTION INTERCEPTION TEST MODAL -->
-    <div class="interception-modal-backdrop" id="interceptionModal">
-        <div class="interception-card">
-            <div class="interception-shield-icon">
-                <i class="fa-solid fa-ban"></i>
-            </div>
-            <div class="interception-title">Access Intercepted</div>
-            <div class="interception-reason-box">
-                This app is restricted by Productometer Guardian during your active session. Keep focused!
-            </div>
-            <div class="interception-action-btns">
-                <button class="btn-interception-primary" id="btnCloseInterception">
-                    <i class="fa-solid fa-arrow-left"></i> Return to Focus
-                </button>
-                <button class="btn-interception-override" id="btnOverrideInterception">
-                    Emergency Pass (30 Seconds)
-                </button>
-            </div>
-        </div>
-    </div>
-
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const sel = document.getElementById('meWidgetTarget');
+            const badge = document.getElementById('meGeminiBadge');
+            const refresh = () => {
+                const key = (localStorage.getItem('chronocoach_gemini_key') || '').trim();
+                if (badge) {
+                    badge.textContent = key ? 'Connected' : 'Key Needed';
+                    badge.className = 'sync-badge ' + (key ? 'synced' : 'unscheduled');
+                }
+            };
+            refresh();
+            window.addEventListener('storage', refresh);
+            if (sel) {
+                sel.value = (window.NativeBridge && window.NativeBridge.getWidgetDefaultTarget)
+                    ? window.NativeBridge.getWidgetDefaultTarget()
+                    : (localStorage.getItem('productometer_widget_default_target') || 'ai');
+                sel.addEventListener('change', () => {
+                    const v = sel.value === 'tiles' ? 'tiles' : 'ai';
+                    if (window.NativeBridge && window.NativeBridge.setWidgetDefaultTarget) {
+                        window.NativeBridge.setWidgetDefaultTarget(v);
+                    } else {
+                        localStorage.setItem('productometer_widget_default_target', v);
+                    }
+                });
+            }
+        });
+    </script>
     <script src="../native-bridge.js"></script>
     <script src="../main-portal.js"></script>
-    <script src="./scripts.js"></script>
     <script src="../Features/AI_Coach/coach-brain.js"></script>
     <script src="../Features/AI_Coach/coach-ui.js"></script>
 </body>

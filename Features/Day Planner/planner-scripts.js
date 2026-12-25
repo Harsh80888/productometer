@@ -824,12 +824,40 @@ function renderChronologicalMasterTimelineGrid() {
             });
         }
 
-        // Interactive Completion Toggle
+        // Interactive Completion Toggle (Verified Execution Guard — no unexecuted ticking!)
         const completeBtn = card.querySelector('.chrono-task-complete-btn');
         if (completeBtn) {
             completeBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                task.completed = !task.completed;
+                if (task.completed) {
+                    alert('Verified tasks cannot be unchecked manually.');
+                    return;
+                }
+                const cat = String(task.category || '').toLowerCase();
+                const tLower = String(task.title || '').toLowerCase();
+                const isHealth = cat === 'health' || /workout|gym|cardio|warmup|run|walk|exercise|yoga|steps/.test(tLower);
+                if (isHealth) {
+                    const wMins = Math.max(
+                        parseFloat(localStorage.getItem('productometer_health_session_mins') || '0') || 0,
+                        parseFloat(localStorage.getItem('productometer_health_active_mins') || '0') || 0
+                    );
+                    const steps = parseInt(localStorage.getItem('productometer_steps_today') || '0', 10) || 0;
+                    if (wMins < 15 && steps < 3000) {
+                        alert('Health tasks require verified execution (≥15m workout/cardio or ≥3,000 steps logged in Health Tracker). You can also declare today a Break Day from the Bento Tiles Menu.');
+                        return;
+                    }
+                } else if (Number(task.focusMinutes || 0) > 0) {
+                    const reqMins = Math.round(Number(task.focusMinutes) * 0.85);
+                    if ((Number(task.verifiedMinutes) || 0) < reqMins && !task.proofVerified) {
+                        alert(`Execute the Focus Session first (${Number(task.verifiedMinutes) || 0}m / ${reqMins}m verified). Open the Bento Tiles Menu -> Focus to start!`);
+                        return;
+                    }
+                } else if (!task.proofVerified) {
+                    alert('Verify execution from the Bento Tiles Menu (start Focus Session or log completion) before checking off this task.');
+                    return;
+                }
+                task.completed = true;
+                task.executionStatus = 'completed';
                 savePlannerTasksForDate(currentSelectedDateKey, plannerListData);
                 try { window.dispatchEvent(new Event('storage')); } catch (err) {}
 

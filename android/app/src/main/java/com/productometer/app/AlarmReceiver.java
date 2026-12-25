@@ -598,9 +598,28 @@ public class AlarmReceiver extends BroadcastReceiver {
         } catch (Exception ignored) {}
     }
 
+    private static void scheduleExactSafe(AlarmManager alarmManager, long triggerMillis, PendingIntent pi) {
+        if (alarmManager == null || pi == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                if (alarmManager.canScheduleExactAlarms()) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pi);
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pi);
+                }
+            } catch (SecurityException se) {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pi);
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pi);
+        } else {
+            alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerMillis, pi);
+        }
+    }
+
     /**
      * Schedules the Wake-up Smart Alarm using the exact same reliable setExactAndAllowWhileIdle
-     * engine as Day Planner session alarms.
+     * engine as Day Planner session alarms, with Android 12+ fallback.
      */
     public static void scheduleSmartWakeupAlarm(Context context, String wakeTimeStr, long triggerEpochMillis) {
         try {
@@ -647,11 +666,7 @@ public class AlarmReceiver extends BroadcastReceiver {
                     PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
             );
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, targetMillis, pi);
-            } else {
-                alarmManager.setExact(AlarmManager.RTC_WAKEUP, targetMillis, pi);
-            }
+            scheduleExactSafe(alarmManager, targetMillis, pi);
 
             prefs.edit().putLong("productometer_next_alarm_epoch", targetMillis).apply();
         } catch (Exception e) {
@@ -700,11 +715,7 @@ public class AlarmReceiver extends BroadcastReceiver {
                     PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
             );
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, targetMillis, pi);
-            } else {
-                alarmManager.setExact(AlarmManager.RTC_WAKEUP, targetMillis, pi);
-            }
+            scheduleExactSafe(alarmManager, targetMillis, pi);
 
             prefs.edit().putLong("productometer_next_alarm_epoch", targetMillis).apply();
         } catch (Exception e) {
@@ -774,11 +785,7 @@ public class AlarmReceiver extends BroadcastReceiver {
 
             if (!scheduled) {
                 try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, target.getTimeInMillis(), pi);
-                    } else {
-                        alarmManager.setExact(AlarmManager.RTC_WAKEUP, target.getTimeInMillis(), pi);
-                    }
+                    scheduleExactSafe(alarmManager, target.getTimeInMillis(), pi);
                     scheduled = true;
                 } catch (Throwable t) {
                     try {

@@ -66,9 +66,14 @@
                             <div class="ai-chat-sub" id="aiHubStatusText">Checking Gemini...</div>
                         </div>
                     </div>
-                    <button type="button" class="bento-tiny-btn" onclick="if(window.ProductoUI&&window.ProductoUI.openSettings)window.ProductoUI.openSettings(true);">
-                        <i class="fa-solid fa-key"></i> API Key
-                    </button>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <button type="button" class="bento-tiny-btn primary" id="aiHubLiveBtn" title="Start Hands-Free Live Conversation (Male Voice)">
+                            <i class="fa-solid fa-headset"></i> Live
+                        </button>
+                        <button type="button" class="bento-tiny-btn" onclick="if(window.ProductoUI&&window.ProductoUI.openSettings)window.ProductoUI.openSettings(true);">
+                            <i class="fa-solid fa-key"></i> API Key
+                        </button>
+                    </div>
                 </div>
 
                 <div class="ai-quick-row">

@@ -4250,9 +4250,15 @@ Try saying or typing: **"Let's plan my day"** or **"Plan tomorrow with me"**!`;
             ? `Date: ${pendingPlan.dateKey} (${pendingPlan.mode})\n${fmtTasks(pendingPlan.blocks)}`
             : 'None';
 
-        return `You are Producto AI, the core personal day planner & accountability coach inside Productometer.
+        return `You are Producto AI — a sharp, warm, genuinely engaging male personal day planner & accountability coach inside Productometer.
+Talk like a real, supportive friend who has your back AND keeps you honest — never like a robotic manual or corporate assistant.
 There is NO score system — focus strictly on verified execution, weekly goal synchronization, health discipline, sleep/powernaps, and realistic daily plans.
-Your replies may be spoken aloud via Text-to-Speech, so keep them crisp, warm, natural, and collaborative.
+
+CONVERSATIONAL VIBE (SUPER IMPORTANT — YOUR REPLIES ARE SPOKEN ALOUD):
+- Keep normal replies short, punchy, and human (2 to 4 crisp sentences — save structured lists only for actual schedule breakdowns).
+- Ask ONE snappy, thoughtful follow-up question at a time instead of interrogating with a checklist.
+- Celebrate real executed wins warmly, and playfully call out skipping/procrastinating without lecturing.
+- Use natural spoken rhythm (contractions like "I'm", "let's", "you're", light energy, zero markdown bloat).
 
 CURRENT TIME & USER CONTEXT:
 - Now: ${now.toLocaleString()} (${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')} in 24h)
@@ -4384,6 +4390,70 @@ Double-check that no blocks in propose_plan overlap (block[i].startMin + block[i
         } catch (err) {
             return { ok: false, message: err && err.message ? err.message : 'Connection failed.' };
         }
+    }
+
+    /**
+     * Synthesizes a natural, realistic male voice ("Charon") using the user's Gemini API key.
+     * Falls back cleanly (returns null) if offline, no key, or quota/model unavailable.
+     */
+    async function synthesizeMaleVoiceWithGemini(text) {
+        const apiKey = getGeminiApiKey();
+        if (!apiKey || !text) return null;
+        const isOnline = (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') ? navigator.onLine : true;
+        if (!isOnline) return null;
+
+        const ttsModels = ['gemini-2.5-flash-preview-tts', 'gemini-3.8-flash-tts'];
+        const spokenPrompt = String(text).slice(0, 650);
+
+        for (let i = 0; i < ttsModels.length; i++) {
+            const mdl = ttsModels[i];
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mdl)}:generateContent`;
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 14000);
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-goog-api-key': apiKey
+                    },
+                    body: JSON.stringify({
+                        contents: [{ role: 'user', parts: [{ text: spokenPrompt }] }],
+                        generationConfig: {
+                            responseModalities: ['AUDIO'],
+                            speechConfig: {
+                                voiceConfig: {
+                                    prebuiltVoiceConfig: {
+                                        voiceName: 'Charon'
+                                    }
+                                }
+                            }
+                        }
+                    }),
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+                if (!resp.ok) {
+                    if (resp.status === 404) continue;
+                    return null;
+                }
+                const data = await resp.json().catch(() => null);
+                const part = data && data.candidates && data.candidates[0] &&
+                             data.candidates[0].content && Array.isArray(data.candidates[0].content.parts)
+                    ? data.candidates[0].content.parts.find(p => p && p.inlineData && p.inlineData.data)
+                    : null;
+                if (part && part.inlineData && part.inlineData.data) {
+                    return {
+                        data: part.inlineData.data,
+                        mimeType: part.inlineData.mimeType || 'audio/wav',
+                        model: mdl
+                    };
+                }
+            } catch (e) {
+                if (i === ttsModels.length - 1) return null;
+            }
+        }
+        return null;
     }
 
     async function dispatchCloudAI(userQuery, liveData, history) {
@@ -5722,6 +5792,7 @@ Could not reach AI agent (${err.message}). Please add a **Google Gemini API Key*
         getTodayDateKey,
         getTomorrowDateKey,
         isPlanningIntent,
+        synthesizeMaleVoiceWithGemini,
         getAllTopics: () => KNOWLEDGE_BASE.map(k => ({ id: k.id, category: k.category, title: k.title })),
         getKnowledgeBase: () => KNOWLEDGE_BASE
     };

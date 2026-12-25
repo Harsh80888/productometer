@@ -238,7 +238,8 @@
         if (schedMins === 0) schedMins = 480;
 
         const sleepLog = readJSON(KEYS.SLEEP_HOURS_LOG, {});
-        const nightMins = sleepLog[today] !== undefined ? Number(sleepLog[today]) : schedMins;
+        const sleepConfirmed = sleepLog[today] !== undefined;
+        const nightMins = sleepConfirmed ? Number(sleepLog[today]) : 0;
 
         const napMap = readJSON(KEYS.POWERNAPS, {});
         const todayNaps = Array.isArray(napMap[today]) ? napMap[today] : [];
@@ -248,7 +249,9 @@
             bedtimeStart,
             bedtimeEnd,
             targetMins,
+            schedMins,
             smartAlarmEnabled,
+            sleepConfirmed,
             nightMins,
             todayNaps,
             napTotalMins,
@@ -993,7 +996,7 @@
                 const pb = body.querySelector('#fsPauseBtn');
                 if (pb) pb.addEventListener('click', () => { pauseOrResumeFocus(); openFocusSessionsDialog(); });
                 const cb = body.querySelector('#fsCompleteBtn');
-                if (cb) cb.addEventListener('click', () => { finishFocusSession(true); openFocusSessionsDialog(); });
+                if (cb) cb.addEventListener('click', () => { finishFocusSession(false); openFocusSessionsDialog(); });
                 const sb = body.querySelector('#fsStopBtn');
                 if (sb) sb.addEventListener('click', () => { finishFocusSession(false); openFocusSessionsDialog(); });
 
@@ -1306,10 +1309,14 @@
                         </div>
                     </div>
                 ` : `
-                    <div style="display:flex; gap:6px; margin-bottom:8px;">
+                    <div style="display:flex; gap:6px; margin-bottom:6px;">
                         <button type="button" class="v2-btn nap-quick-btn" data-mins="15" style="flex:1;">15m</button>
                         <button type="button" class="v2-btn nap-quick-btn" data-mins="20" style="flex:1;">20m</button>
                         <button type="button" class="v2-btn nap-quick-btn" data-mins="30" style="flex:1;">30m</button>
+                    </div>
+                    <div style="display:flex; gap:6px; margin-bottom:8px;">
+                        <input id="slCustomNapMins" type="number" class="v2-input" placeholder="Custom mins (5-120)" min="5" max="120" style="flex:1;" />
+                        <button type="button" class="v2-btn warn" id="slStartCustomNapBtn" style="white-space:nowrap;">Start Nap</button>
                     </div>
                 `}
                 <div class="v2-list-card">${napHistory}</div>
@@ -1340,6 +1347,14 @@
                         startPowernap(parseInt(btn.getAttribute('data-mins'), 10));
                         openSleepDialog();
                     });
+                });
+
+                const cnBtn = body.querySelector('#slStartCustomNapBtn');
+                if (cnBtn) cnBtn.addEventListener('click', () => {
+                    const v = parseInt(body.querySelector('#slCustomNapMins').value, 10);
+                    if (!v || v < 5 || v > 120) { showToast('Enter 5 to 120 minutes.'); return; }
+                    startPowernap(v);
+                    openSleepDialog();
                 });
 
                 const nf = body.querySelector('#slNapFinishBtn');
@@ -1498,17 +1513,59 @@
                     div.appendChild(card);
                 }
             }
+            if (!String(htmlOrText || '').includes('Thinking...')) {
+                const listenBtn = document.createElement('button');
+                listenBtn.type = 'button';
+                listenBtn.className = 'bento-tiny-btn';
+                listenBtn.style.cssText = 'margin-top:6px; display:inline-flex; align-items:center; gap:4px; opacity:0.85;';
+                listenBtn.innerHTML = '<i class="fa-solid fa-volume-high"></i> Listen';
+                listenBtn.addEventListener('click', () => {
+                    if (window.ProductoUI && window.ProductoUI.speak) window.ProductoUI.speak(htmlOrText);
+                });
+                div.appendChild(listenBtn);
+            }
         }
         feed.appendChild(div);
         feed.scrollTop = feed.scrollHeight;
         return div;
     }
 
+    function appendFollowUpChips(replyText, hasPlanCard) {
+        const feed = document.getElementById('aiHubFeed');
+        if (!feed) return;
+        const old = feed.querySelector('.ai-followup-row');
+        if (old) old.remove();
+
+        const suggestions = hasPlanCard
+            ? ['Looks good, apply it!', 'Make it lighter', 'Move workout to evening', 'Add a 20m powernap']
+            : (/goal|week|sync/i.test(replyText)
+                ? ['Plan my day around them', 'Add a weekly goal', 'Check my health gate']
+                : ['Plan my day', 'Check weekly sync', 'Start a focus session']);
+
+        const row = document.createElement('div');
+        row.className = 'ai-quick-row ai-followup-row';
+        row.style.cssText = 'border-bottom:none; padding:2px 0 6px;';
+        suggestions.forEach(s => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'ai-chip';
+            b.textContent = s;
+            b.addEventListener('click', () => {
+                row.remove();
+                sendEmbeddedAIQuery(s, false);
+            });
+            row.appendChild(b);
+        });
+        feed.appendChild(row);
+        feed.scrollTop = feed.scrollHeight;
+    }
+
     function sendEmbeddedAIQuery(query, fromVoice) {
         const q = String(query || '').trim();
         if (!q) return;
         appendEmbeddedMsg('user', q);
-        const typing = appendEmbeddedMsg('bot', '✨ Thinking...');
+        const thinkingLines = ['✨ Thinking...', '🧠 Checking your day...', '📅 Balancing your plan...'];
+        const typing = appendEmbeddedMsg('bot', thinkingLines[Math.floor(Math.random() * thinkingLines.length)]);
         const brain = window.ProductoBrain;
         if (!brain || !brain.findBestMatch) {
             if (typing) typing.textContent = 'AI brain loading... try again.';
@@ -1521,14 +1578,17 @@
                     if (typing) typing.remove();
                     const hasCard = typeof reply === 'string' && reply.includes('[[PRODUCTO_PLAN_CARD]]');
                     appendEmbeddedMsg('bot', reply, hasCard);
+                    appendFollowUpChips(reply, hasCard);
                     renderAll();
                     if (fromVoice && window.ProductoUI && window.ProductoUI.speak) window.ProductoUI.speak(reply);
-                }).catch(err => {
+                }).catch(() => {
                     if (typing) typing.textContent = '⚠️ Could not reach Gemini. Tap Settings ⚙️ to check your API key.';
                 });
             } else {
                 if (typing) typing.remove();
-                appendEmbeddedMsg('bot', res, typeof res === 'string' && res.includes('[[PRODUCTO_PLAN_CARD]]'));
+                const hasCard = typeof res === 'string' && res.includes('[[PRODUCTO_PLAN_CARD]]');
+                appendEmbeddedMsg('bot', res, hasCard);
+                appendFollowUpChips(res, hasCard);
                 renderAll();
                 if (fromVoice && window.ProductoUI && window.ProductoUI.speak) window.ProductoUI.speak(res);
             }
@@ -1679,12 +1739,16 @@
             `;
         }
 
-        // 5. Sleep Hours
+        // 5. Sleep Hours (Honest: shows "--" until night sleep is logged/confirmed)
         const sleepEl = document.getElementById('bentoSleepBody');
         if (sleepEl) {
+            const sleepVal = s.sleepConfirmed || s.napTotalMins > 0 ? fmtDurationShort(s.totalMins) : '--';
+            const sleepSub = s.sleepConfirmed
+                ? `${s.todayNaps.length > 0 ? `+${fmtDurationShort(s.napTotalMins)} nap · ` : ''}${fmt24To12h(s.bedtimeStart)} → ${fmt24To12h(s.bedtimeEnd)}`
+                : `Tap to log sleep · ${fmt24To12h(s.bedtimeStart)} → ${fmt24To12h(s.bedtimeEnd)}`;
             sleepEl.innerHTML = `
-                <div class="bento-kpi">${fmtDurationShort(s.totalMins)} <small>/ ${fmtDurationShort(s.targetMins)}</small></div>
-                <div class="bento-sub">${s.todayNaps.length > 0 ? `+${fmtDurationShort(s.napTotalMins)} nap · ` : ''}${fmt24To12h(s.bedtimeStart)} → ${fmt24To12h(s.bedtimeEnd)}</div>
+                <div class="bento-kpi">${sleepVal} <small>/ ${fmtDurationShort(s.targetMins)}</small></div>
+                <div class="bento-sub">${sleepSub}</div>
             `;
         }
 
@@ -1799,16 +1863,27 @@
                 }
             });
         }
+        const aiLiveBtn = document.getElementById('aiHubLiveBtn');
         if (aiMic) aiMic.addEventListener('click', () => {
             if (window.ProductoUI && window.ProductoUI.openVoice) window.ProductoUI.openVoice();
+        });
+        if (aiLiveBtn) aiLiveBtn.addEventListener('click', () => {
+            if (window.ProductoUI && window.ProductoUI.openLive) window.ProductoUI.openLive();
         });
         document.querySelectorAll('.ai-chip[data-prompt]').forEach(chip => {
             chip.addEventListener('click', () => sendEmbeddedAIQuery(chip.getAttribute('data-prompt'), false));
         });
 
-        // Initial welcome message in embedded AI Hub
+        // Engaging time-of-day greeting
+        const hr = new Date().getHours();
+        const greet = hr < 12 ? 'Good morning' : (hr < 17 ? 'Hey, good afternoon' : 'Good evening');
         const snap = window.ProductoSync.getContextSnapshot();
-        appendEmbeddedMsg('bot', `👋 **Welcome back! I'm Producto AI.**\n• **Mandatory Health:** \`${snap.healthBadgeLabel}\`\n• **Weekly Goals Sync:** \`${snap.weeklyShortLabel}\`\n• **Sleep:** \`${fmtDurationShort(getSleepData().totalMins)}\`\n\nTap a chip below to plan your day, or use the **TILES** button on the right edge for manual Bento planning!`);
+        const sd = getSleepData();
+        const sleepTxt = sd.sleepConfirmed || sd.napTotalMins > 0 ? fmtDurationShort(sd.totalMins) : 'not logged yet';
+        const nudge = getHealthData().gateStatus === 'PENDING'
+            ? "Your daily health session is still open — let's lock a quick win in today!"
+            : "Your health gate is already handled. Nice work!";
+        appendEmbeddedMsg('bot', `👋 **${greet}! I'm Producto.**\n${nudge}\n\n• **Health:** \`${snap.healthBadgeLabel}\` · **Weekly:** \`${snap.weeklyShortLabel}\` · **Sleep:** \`${sleepTxt}\`\n\nTap **Live** to have a real hands-free talk, or tell me what's on your mind today!`);
 
         // Resume active tickers if any
         if (getActiveFocus()) ensureFocusTicker();
@@ -1835,9 +1910,19 @@
         renderAll();
     }
 
+    function appendTurnFromVoice(spokenText, replyText) {
+        appendEmbeddedMsg('user', spokenText);
+        const hasCard = typeof replyText === 'string' && replyText.includes('[[PRODUCTO_PLAN_CARD]]');
+        appendEmbeddedMsg('bot', replyText, hasCard);
+        appendFollowUpChips(replyText, hasCard);
+        renderAll();
+    }
+
     window.ProductoBento = {
         setView,
         renderAll,
+        sendAIQuery: sendEmbeddedAIQuery,
+        appendTurnFromVoice,
         openAddTaskDialog,
         openFocusSessionsDialog,
         openAlarmsDialog,

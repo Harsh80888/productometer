@@ -114,9 +114,44 @@
             .slice(0, 700);
     }
 
-    function speakText(markdownText) {
-        const clean = stripForSpeech(markdownText);
-        if (!clean) return;
+    // --- NATURAL MALE VOICE ENGINE (Gemini "Charon" + Deep Male Android TTS Fallback) ---
+    let activeAudioEl = null;
+    let liveConversationActive = false;
+    let ttsGenerationToken = 0;
+
+    function pcmBase64ToWavDataUrl(base64Pcm, sampleRate) {
+        const rate = sampleRate || 24000;
+        const bin = atob(base64Pcm);
+        const pcmLen = bin.length;
+        const buffer = new ArrayBuffer(44 + pcmLen);
+        const view = new DataView(buffer);
+        const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + pcmLen, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, rate, true);
+        view.setUint32(28, rate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, pcmLen, true);
+        const out = new Uint8Array(buffer, 44);
+        for (let i = 0; i < pcmLen; i++) out[i] = bin.charCodeAt(i);
+        let binary = '';
+        const bytes = new Uint8Array(buffer);
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+            binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return 'data:audio/wav;base64,' + btoa(binary);
+    }
+
+    function speakFallbackDeviceMale(clean, token) {
+        if (token !== ttsGenerationToken) return;
         try {
             if (window.NativeBridge && window.NativeBridge.isAvailable && window.NativeBridge.isAvailable() && window.NativeBridge.speakText) {
                 window.NativeBridge.speakText(clean);
@@ -129,13 +164,71 @@
                 window.speechSynthesis.cancel();
                 const utter = new SpeechSynthesisUtterance(clean);
                 utter.lang = 'en-US';
-                utter.rate = 1.02;
+                utter.pitch = 0.88;
+                utter.rate = 1.0;
+                const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+                const male = voices.find(v => /en/i.test(v.lang) && /male|david|mark|daniel|george|ravi|rishi|james|guy|alex/i.test(v.name));
+                if (male) utter.voice = male;
+                utter.onend = () => { if (token === ttsGenerationToken && window.__onProductoTtsDone) window.__onProductoTtsDone(); };
+                utter.onerror = () => { if (token === ttsGenerationToken && window.__onProductoTtsDone) window.__onProductoTtsDone(); };
                 window.speechSynthesis.speak(utter);
+                return;
             }
         } catch (e) {}
+        if (token === ttsGenerationToken && window.__onProductoTtsDone) window.__onProductoTtsDone();
+    }
+
+    function speakText(markdownText) {
+        const clean = stripForSpeech(markdownText);
+        if (!clean) {
+            if (window.__onProductoTtsDone) window.__onProductoTtsDone();
+            return;
+        }
+        stopSpeaking();
+        const myToken = ++ttsGenerationToken;
+
+        // 1. Primary: Real natural male voice ("Charon") via Gemini TTS
+        const brain = getBrain();
+        if (brain && brain.synthesizeMaleVoiceWithGemini && brain.getGeminiApiKey && brain.getGeminiApiKey()) {
+            brain.synthesizeMaleVoiceWithGemini(clean).then(res => {
+                if (myToken !== ttsGenerationToken) return;
+                if (res && res.data) {
+                    const mime = String(res.mimeType || 'audio/wav').toLowerCase();
+                    let src;
+                    if (mime.includes('l16') || mime.includes('pcm')) {
+                        const rateMatch = mime.match(/rate=(\d+)/);
+                        src = pcmBase64ToWavDataUrl(res.data, rateMatch ? parseInt(rateMatch[1], 10) : 24000);
+                    } else {
+                        src = `data:${res.mimeType || 'audio/wav'};base64,${res.data}`;
+                    }
+                    const audio = new Audio(src);
+                    activeAudioEl = audio;
+                    audio.onended = () => {
+                        if (activeAudioEl === audio) activeAudioEl = null;
+                        if (myToken === ttsGenerationToken && window.__onProductoTtsDone) window.__onProductoTtsDone();
+                    };
+                    audio.onerror = () => {
+                        if (activeAudioEl === audio) activeAudioEl = null;
+                        speakFallbackDeviceMale(clean, myToken);
+                    };
+                    audio.play().catch(() => speakFallbackDeviceMale(clean, myToken));
+                    return;
+                }
+                speakFallbackDeviceMale(clean, myToken);
+            }).catch(() => speakFallbackDeviceMale(clean, myToken));
+            return;
+        }
+
+        // 2. Fallback: Best installed deep male Android/Web TTS voice
+        speakFallbackDeviceMale(clean, myToken);
     }
 
     function stopSpeaking() {
+        ttsGenerationToken++;
+        if (activeAudioEl) {
+            try { activeAudioEl.pause(); activeAudioEl.src = ''; } catch (e) {}
+            activeAudioEl = null;
+        }
         try {
             if (window.NativeBridge && window.NativeBridge.stopSpeaking) {
                 window.NativeBridge.stopSpeaking();
@@ -589,14 +682,18 @@
         const switchChatBtn = document.getElementById('voiceSwitchToChatBtn');
         if (switchChatBtn) {
             switchChatBtn.addEventListener('click', () => {
+                const wasLive = liveConversationActive;
                 closeVoiceMode();
-                openCoachModal();
+                if (!wasLive && !isAIHubVisible()) openCoachModal();
             });
         }
 
         const voiceMicCircle = document.getElementById('voiceMicCircle');
         if (voiceMicCircle) {
-            voiceMicCircle.addEventListener('click', () => openVoiceMode());
+            voiceMicCircle.addEventListener('click', () => {
+                stopSpeaking();
+                startListeningTurn();
+            });
         }
 
         const voiceClose = document.getElementById('voiceCloseBtn');
@@ -660,6 +757,7 @@
                     geminiTestStatus.style.color = '#94a3b8';
                 }
                 updateCoachHeaderStatus();
+                if (window.ProductoBento && window.ProductoBento.renderAll) window.ProductoBento.renderAll();
             });
         }
 
@@ -822,9 +920,10 @@
 
             settingsModal.style.display = 'none';
             updateCoachHeaderStatus();
+            if (window.ProductoBento && window.ProductoBento.renderAll) window.ProductoBento.renderAll();
             appendBotMessage(gemVal
-                ? `✅ **Settings Saved!** Google Gemini (\`${modelVal}\`) is ready. Tap **"🗓️ Plan My Day"** or the mic to start talking!`
-                : `✅ **Settings Saved!** Your biometrics have been updated.`);
+                ? `✅ **Settings Saved!** Google Gemini (\`${modelVal}\`) + **Charon male voice** are ready. Tap **Live** or **🗓️ Plan My Day** to talk!`
+                : `✅ **Settings Saved!** Your preferences have been updated.`);
         });
 
         // Message Submit
@@ -844,14 +943,123 @@
         updateCoachHeaderStatus();
     }
 
-    // --- 5. TWO-WAY VOICE RECOGNITION ENGINE (NATIVE ANDROID + WEB FALLBACK) ---
+    // --- 5. LIVE CONVERSATION & TWO-WAY VOICE ENGINE (NATIVE ANDROID + GEMINI "CHARON" MALE VOICE) ---
     let speechRecognizer = null;
     let usingNativeVoice = false;
+
+    function isAIHubVisible() {
+        const viewAI = document.getElementById('viewAI');
+        return !!(viewAI && !viewAI.classList.contains('hidden') && window.ProductoBento && window.ProductoBento.sendAIQuery);
+    }
+
+    function setVoiceOverlayState(stateTitle, subtitle) {
+        const title = document.getElementById('voiceStatusTitle');
+        const sub = document.getElementById('voiceHintSubtitle');
+        if (title && stateTitle) title.textContent = stateTitle;
+        if (sub && subtitle) sub.textContent = subtitle;
+    }
+
+    function startListeningTurn() {
+        const placeholder = document.getElementById('transcriptPlaceholder');
+        const liveText = document.getElementById('transcriptLiveText');
+        setVoiceOverlayState(
+            liveConversationActive ? 'Live · Listening...' : 'Listening...',
+            liveConversationActive ? 'Talk naturally — tap orb to interrupt, or say "bye" to end' : 'Say "Let\'s plan my day" or ask anything'
+        );
+        if (placeholder) {
+            placeholder.style.display = 'inline';
+            placeholder.textContent = liveConversationActive ? 'I\'m listening...' : '"Let\'s plan my day" or "Schedule Physics at 4 PM"...';
+        }
+        if (liveText) { liveText.style.display = 'none'; liveText.textContent = ''; }
+
+        // 1. Prefer native Android SpeechRecognizer inside the APK
+        if (window.NativeBridge && window.NativeBridge.startVoiceListening && window.NativeBridge.isAvailable && window.NativeBridge.isAvailable()) {
+            usingNativeVoice = true;
+            const started = window.NativeBridge.startVoiceListening();
+            if (started) return;
+            usingNativeVoice = false;
+        }
+
+        // 2. Web Speech API fallback (Chrome / desktop)
+        const sr = getSpeechRecognizer();
+        if (!sr) {
+            setVoiceOverlayState('Voice Assistant', 'Tap "Chat instead" below to type!');
+            return;
+        }
+        speechRecognizer = sr;
+        sr.onresult = function(event) {
+            let interim = '';
+            let finalTrans = '';
+            for (let i = event.resultIndex; i < event.results.length; ++i) {
+                if (event.results[i].isFinal) finalTrans += event.results[i][0].transcript;
+                else interim += event.results[i][0].transcript;
+            }
+            window.__onProductoVoiceResult(finalTrans || interim, !!finalTrans);
+        };
+        sr.onerror = function(event) {
+            if (event.error === 'not-allowed') {
+                liveConversationActive = false;
+                closeVoiceMode();
+                if (!isAIHubVisible()) openCoachModal();
+                appendBotMessage('⚠️ **Microphone permission was not granted.** You can type your message directly here!');
+            } else if (event.error === 'no-speech') {
+                window.__onProductoVoiceError('Didn\'t catch that — tap orb to speak');
+            }
+        };
+        try { sr.start(); } catch (e) {}
+    }
+
+    function handleLiveVoiceTurn(spokenText) {
+        if (/\b(?:bye|goodbye|stop\s+talking|end\s+(?:live|call|conversation|chat)|exit\s+live)\b/i.test(spokenText)) {
+            setVoiceOverlayState('Ending Live Chat...', 'Catch you later!');
+            liveConversationActive = false;
+            speakText('Sounds good! Catch you later.');
+            setTimeout(closeVoiceMode, 1600);
+            return;
+        }
+
+        setVoiceOverlayState('Live · Thinking...', `"${spokenText.slice(0, 48)}"`);
+        const brain = getBrain();
+        if (!brain || !brain.findBestMatch) {
+            setVoiceOverlayState('Live · Ready', 'Brain still loading...');
+            return;
+        }
+
+        const res = brain.findBestMatch(spokenText, 'auto');
+        const deliver = (reply) => {
+            if (isAIHubVisible()) {
+                window.ProductoBento.appendTurnFromVoice(spokenText, reply);
+            } else {
+                appendUserMessage(spokenText);
+                appendBotMessage(reply);
+            }
+            if (!liveConversationActive) return;
+            setVoiceOverlayState('Live · Speaking...', stripForSpeech(reply).slice(0, 90) + '...');
+            speakText(reply);
+        };
+
+        if (res && typeof res.then === 'function') {
+            res.then(deliver).catch(() => deliver('Sorry, I hit a connection hiccup. Want to try again?'));
+        } else {
+            deliver(res);
+        }
+    }
+
+    window.__onProductoTtsDone = function() {
+        if (!liveConversationActive) return;
+        const overlay = document.getElementById('chronoCoachVoiceOverlay');
+        if (!overlay || overlay.style.display === 'none') {
+            liveConversationActive = false;
+            return;
+        }
+        setTimeout(() => {
+            if (liveConversationActive) startListeningTurn();
+        }, 350);
+    };
 
     window.__onProductoVoiceResult = function(text, isFinal) {
         const placeholder = document.getElementById('transcriptPlaceholder');
         const liveText = document.getElementById('transcriptLiveText');
-        const title = document.getElementById('voiceStatusTitle');
         if (text && liveText && placeholder) {
             placeholder.style.display = 'none';
             liveText.style.display = 'inline';
@@ -859,23 +1067,31 @@
         }
         if (isFinal && text && text.trim()) {
             usingNativeVoice = false;
+            const clean = text.trim();
+            if (liveConversationActive) {
+                handleLiveVoiceTurn(clean);
+                return;
+            }
             closeVoiceMode();
-            openCoachModal();
             lastInputWasVoice = true;
-            handleUserQuery(text.trim());
-        } else if (isFinal && title) {
-            title.textContent = "Didn't catch that — tap mic";
+            if (isAIHubVisible()) {
+                window.ProductoBento.sendAIQuery(clean, true);
+            } else {
+                openCoachModal();
+                handleUserQuery(clean);
+            }
+        } else if (isFinal) {
+            setVoiceOverlayState("Didn't catch that — tap orb", 'Try speaking again');
         }
     };
 
     window.__onProductoVoiceError = function(msg) {
-        const title = document.getElementById('voiceStatusTitle');
         const placeholder = document.getElementById('transcriptPlaceholder');
         usingNativeVoice = false;
-        if (title) title.textContent = 'Voice Assistant';
+        setVoiceOverlayState(liveConversationActive ? 'Live · Tap orb to speak' : 'Voice Assistant', '');
         if (placeholder) {
             placeholder.style.display = 'inline';
-            placeholder.textContent = msg || 'Tap mic to retry or "Chat instead" below.';
+            placeholder.textContent = msg || 'Tap orb to retry or "Chat instead" below.';
         }
     };
 
@@ -894,76 +1110,30 @@
         }
     }
 
-    function openVoiceMode() {
+    function openVoiceMode(isLive) {
         stopSpeaking();
+        liveConversationActive = !!isLive;
         const overlay = document.getElementById('chronoCoachVoiceOverlay');
         const chatModal = document.getElementById('chronoCoachModal');
         if (chatModal) chatModal.classList.remove('active');
         if (overlay) overlay.style.display = 'flex';
+        const switchBtn = document.getElementById('voiceSwitchToChatBtn');
+        if (switchBtn) {
+            switchBtn.innerHTML = liveConversationActive
+                ? '<i class="fa-solid fa-phone-slash"></i> End Live Chat'
+                : '<i class="fa-solid fa-keyboard"></i> Chat instead';
+        }
         if (window.NativeBridge && window.NativeBridge.vibrate) window.NativeBridge.vibrate(25);
+        startListeningTurn();
+    }
 
-        const title = document.getElementById('voiceStatusTitle');
-        const placeholder = document.getElementById('transcriptPlaceholder');
-        const liveText = document.getElementById('transcriptLiveText');
-        if (title) title.textContent = "Listening...";
-        if (placeholder) {
-            placeholder.style.display = 'inline';
-            placeholder.textContent = '"Let\'s plan my day" or "Schedule Physics at 4 PM"...';
-        }
-        if (liveText) { liveText.style.display = 'none'; liveText.textContent = ''; }
-
-        // 1. Prefer native Android SpeechRecognizer inside the APK
-        if (window.NativeBridge && window.NativeBridge.startVoiceListening && window.NativeBridge.isAvailable && window.NativeBridge.isAvailable()) {
-            usingNativeVoice = true;
-            const started = window.NativeBridge.startVoiceListening();
-            if (started) return;
-            usingNativeVoice = false;
-        }
-
-        // 2. Web Speech API fallback (Chrome / desktop)
-        const sr = getSpeechRecognizer();
-        if (!sr) {
-            if (title) title.textContent = "Voice Assistant";
-            if (placeholder) placeholder.textContent = 'Tap "Chat instead" below to type your planning chat!';
-            return;
-        }
-
-        speechRecognizer = sr;
-        sr.onresult = function(event) {
-            let interim = '';
-            let finalTrans = '';
-            for (let i = event.resultIndex; i < event.results.length; ++i) {
-                if (event.results[i].isFinal) finalTrans += event.results[i][0].transcript;
-                else interim += event.results[i][0].transcript;
-            }
-            const currentText = finalTrans || interim;
-            if (currentText && liveText && placeholder) {
-                placeholder.style.display = 'none';
-                liveText.style.display = 'inline';
-                liveText.textContent = `"${currentText}"`;
-            }
-            if (finalTrans) {
-                closeVoiceMode();
-                openCoachModal();
-                lastInputWasVoice = true;
-                handleUserQuery(finalTrans.trim());
-            }
-        };
-
-        sr.onerror = function(event) {
-            if (event.error === 'not-allowed') {
-                closeVoiceMode();
-                openCoachModal();
-                appendBotMessage("⚠️ **Microphone permission was not granted.** You can type your message directly here!");
-            } else if (event.error === 'no-speech' && title) {
-                title.textContent = "Didn't catch that — tap mic";
-            }
-        };
-
-        try { sr.start(); } catch (e) {}
+    function openLiveMode() {
+        openVoiceMode(true);
     }
 
     function closeVoiceMode() {
+        liveConversationActive = false;
+        stopSpeaking();
         const overlay = document.getElementById('chronoCoachVoiceOverlay');
         if (overlay) overlay.style.display = 'none';
         if (usingNativeVoice && window.NativeBridge && window.NativeBridge.stopVoiceListening) {
@@ -1174,8 +1344,9 @@ Tap **"🗓️ Plan My Day"** or the **mic** — and use the **side button** any
 
     // Expose Global Helper
     window.ProductoUI = {
-        open: openVoiceMode,
-        openVoice: openVoiceMode,
+        open: () => openVoiceMode(false),
+        openVoice: () => openVoiceMode(false),
+        openLive: openLiveMode,
         openChat: openCoachModal,
         openSettings: (focusKey) => { if (typeof window.__openProductoSettingsInternal === 'function') window.__openProductoSettingsInternal(!!focusKey); },
         openApiKeySetup: () => { if (typeof window.__openProductoSettingsInternal === 'function') window.__openProductoSettingsInternal(true); },
